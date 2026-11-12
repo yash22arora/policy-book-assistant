@@ -1,0 +1,27 @@
+[project]
+name = "policybook"
+version = "0.1.0"
+description = "Compliance Q&A over a policy corpus: answers with verbatim citations, refuses correctly, respects roles and dates."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+]
+
+[project.scripts]
+policybook = "policybook.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/policybook"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
