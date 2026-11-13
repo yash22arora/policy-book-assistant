@@ -24,16 +24,41 @@ from datetime import date
 
 from policybook.data import Corpus
 from policybook.retrieval.base import Retriever
-from policybook.schemas import Hit
+from policybook.schemas import Hit, can_see
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 
 class TfidfRetriever(Retriever):
     name = "tfidf"
+    vectorizer: TfidfVectorizer
 
     def __init__(self, corpus: Corpus) -> None:
         super().__init__(corpus)
-        # TODO: build the vectorizer and the passage matrix here.
+        self.vectorizer = TfidfVectorizer()
+        self.passage_vectors = self.vectorizer.fit_transform(
+            [p.text for p in corpus.passages])
 
     def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        # TODO: score the query against every passage and return the top k as Hits.
-        raise NotImplementedError("TfidfRetriever.search — see the hints at the top of retrieval/tfidf.py")
+        query_vector = self.vectorizer.transform([query])
+        scores = cosine_similarity(
+            query_vector, self.passage_vectors).flatten()
+        ranked_indices = scores.argsort()[::-1]  # descending order
+
+        # loop over ranked indices, if can_see is true, add to hits till we have k hits
+
+        hits = []
+        for idx in ranked_indices:
+            passage = self.corpus.passages[idx]
+            doc_meta = self.corpus.doc_of(passage.passage_id)
+            if can_see(role, doc_meta.role):
+                hits.append(Hit(
+                    passage_id=passage.passage_id,
+                    doc_id=passage.doc_id,
+                    score=float(scores[idx]),
+                    rank=len(hits) + 1
+                ))
+            if len(hits) >= k:
+                break
+
+        return hits
