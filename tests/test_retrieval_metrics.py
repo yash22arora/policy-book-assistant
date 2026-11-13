@@ -38,3 +38,18 @@ def test_mrr_example_from_the_notes():
         reciprocal_rank(["x", "y", "z"], {"a"}),
     ]
     assert mean(rrs) == pytest.approx(0.444, abs=1e-3)
+
+
+def test_recall_counts_each_gold_id_once_within_top_k():
+    # A duplicate wastes a slot in the top k; it must not count twice or pull in rank 3.
+    assert recall_at_k(["a", "a", "b"], {"a", "b"}, k=2) == 0.5
+
+
+def test_recall_raises_on_empty_gold():
+    with pytest.raises(ValueError):
+        recall_at_k(["a", "b"], set(), k=2)
+
+
+def test_reciprocal_rank_raises_on_empty_gold():
+    with pytest.raises(ValueError):
+        reciprocal_rank(["a", "b"], set())

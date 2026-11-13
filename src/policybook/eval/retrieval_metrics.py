@@ -19,7 +19,13 @@ def recall_at_k(ranked: Sequence[str], gold: set[str], k: int) -> float:
     Eg: gold = {"a", "b"}, ranked = ["x", "a", "y"], k = 2 -> 0.5
     Decide what to return when `gold` is empty, and say why in a comment.
     """
-    raise NotImplementedError("recall_at_k — see eval/retrieval_metrics.py")
+    if not gold:
+        raise ValueError("gold set is empty; recall is undefined")
+
+    unique_ranked = list(dict.fromkeys(
+        ranked[:k]))  # remove duplicates while preserving order, so that if the retriever returns ["a", "a", "b"] we count only one "a" toward recall.
+    present = sum(1 for p in unique_ranked if p in gold)
+    return present / len(gold)
 
 
 def reciprocal_rank(ranked: Sequence[str], gold: set[str]) -> float:
@@ -28,7 +34,12 @@ def reciprocal_rank(ranked: Sequence[str], gold: set[str]) -> float:
     Eg: gold = {"a"}, ranked = ["x", "y", "a"] -> 1/3
     MRR is the mean of this over all questions; the CLI does the averaging.
     """
-    raise NotImplementedError("reciprocal_rank — see eval/retrieval_metrics.py")
+    if not gold:
+        raise ValueError("gold set is empty; reciprocal rank is undefined")
+    for i, p in enumerate(ranked, start=1):
+        if p in gold:
+            return 1.0 / i
+    return 0.0
 
 
 def mean(values: Sequence[float]) -> float:
