@@ -59,33 +59,41 @@ run-to-run noise on the same prompt across at least two runs each, especially on
 and still fits the output and latency bars. Also if the date-handling work needs real multi-step
 reasoning that none can't do.
 
-## 2. Where role filtering happens
+## 2. How the question's date is used
 
-**Status:** decided for now; revisiting with the refusal work (Nov 20).
+**Status:** decided 2026-11-15. Found by reading failures, not by planning.
 
-**What I first thought.** Filter after retrieval: get the top results, then drop anything the
-requester can't see. It felt cleaner to keep the retriever "pure".
+**What I first thought.** Every question comes with an `as_of` date, so the model should answer as of that
+date: show it in the prompt and tell the model to use the version in force then. That felt like the whole
+point of the temporal questions.
+
+**What went wrong.** Temporal was my weakest slice (0.684 at temperature 0). Reading the failures, the
+model was refusing "when was X introduced?" questions with the right passage at rank 1, because X came
+after the as-of date, and in one case it counted a five-year requirement from 2020 instead of the facts
+in the question. Then I checked the data: as-of is 2020-01-01 for 94 of 146 dev questions (16 of 19
+temporal), and the gold answers mostly ignore it ("introduced 4 July 2023" with as-of 2020). It behaves
+like a default value, and my prompt made the model treat it as a hard constraint.
 
 **Options.**
-- Filter after retrieval. Simple, but a public user whose top 5 includes two legal passages only
-  gets three back, and one forgotten check means a leak.
-- Filter inside the retriever: skip passages the requester can't see and keep going until there
-  are k. Restricted text never comes back at all.
+- Drop the date from the prompt. Simplest, but the hidden set may have real point-in-time questions, and
+  then the model has nothing to go on.
+- Keep it, but change what it's for: call it the question date, use it only when the question asks what
+  applied at a particular time ("currently", "before the amendment"), and never let it drive refusals,
+  "not yet in force" calls or duration counts otherwise.
 
-**The constraint that mattered.** A single role violation fails the submission outright. So I want
-the fewest places where restricted text could slip through.
+**The constraint that mattered.** Fix the dev failures without hiding information a real point-in-time
+question would need.
 
-**Evidence.** I checked the dev set: none of the 119 answerable questions has its gold passage
-above the requester's role. So filtering inside the retriever costs zero recall on dev
-(`retrieval-tfidf-20261113T112946Z`).
+**Evidence.** One prompt change, same size prompt, two runs at temperature 0 against two before it:
+temporal 0.684 / 0.684 -> 0.789 / 0.789, accuracy 98-100 -> 101 / 101 of 119, coverage 0.916 -> 0.950 /
+0.941. Three of the four target questions now correct in both runs; nothing else regressed
+(`...-t0-question-date-20261114T204306Z`, `...-repeat-20261114T204801Z`).
 
-**What I picked.** Filter inside the retriever.
+**What I picked.** Keep the date, label it the question date, use it only for point-in-time questions.
 
-**What would make me reverse it.** The "not permitted" refusals. To say "you're not allowed to see
-this" instead of "there's no such rule", the system has to know a better passage exists and was
-withheld. If I can't get that signal cleanly with filtering inside the retriever, I'll score
-everything first and filter right after, while still making sure blocked text never reaches the
-prompt.
+**What would make me reverse it.** If held-out or reviewer questions that genuinely depend on the date
+start getting answered with the current version instead of the one in force then. That would mean the
+"ignore it otherwise" part is too strong and needs to be tied to wording in the question.
 
 ## 3. How the model quotes its evidence
 
@@ -116,6 +124,34 @@ low), with accuracy and coverage flat (`...-171928Z`, `...-172435Z`, `...-172909
 the contradiction slice drops (questions comparing two versions need two quotes, and neither supports
 the whole answer alone). It held at 7 of 8 on contradiction here, but that's only 8 questions, so I'm
 watching it.
+
+## 4. Where role filtering happens
+
+**Status:** decided for now; revisiting with the refusal work (Nov 20).
+
+**What I first thought.** Filter after retrieval: get the top results, then drop anything the
+requester can't see. It felt cleaner to keep the retriever "pure".
+
+**Options.**
+- Filter after retrieval. Simple, but a public user whose top 5 includes two legal passages only
+  gets three back, and one forgotten check means a leak.
+- Filter inside the retriever: skip passages the requester can't see and keep going until there
+  are k. Restricted text never comes back at all.
+
+**The constraint that mattered.** A single role violation fails the submission outright. So I want
+the fewest places where restricted text could slip through.
+
+**Evidence.** I checked the dev set: none of the 119 answerable questions has its gold passage
+above the requester's role. So filtering inside the retriever costs zero recall on dev
+(`retrieval-tfidf-20261113T112946Z`).
+
+**What I picked.** Filter inside the retriever.
+
+**What would make me reverse it.** The "not permitted" refusals. To say "you're not allowed to see
+this" instead of "there's no such rule", the system has to know a better passage exists and was
+withheld. If I can't get that signal cleanly with filtering inside the retriever, I'll score
+everything first and filter right after, while still making sure blocked text never reaches the
+prompt.
 
 ## Other choices worth noting
 

@@ -302,9 +302,22 @@ with the two rule-5 runs at default temperature.
 - Level unchanged within noise (accuracy 0.832 vs 0.811 average). Not a quality fix, a measurement fix.
 - Made temperature 0 the default (`LLM_TEMPERATURE=0`).
 
+### Question date (prompt only, one change)
+
+Commit `7d5051f`. The as-of line is now "Question date", and rule 5 says to use it only when the question
+asks what applied at a particular time; otherwise it must not drive refusals, "not yet in force" calls or
+duration counts. Same prompt size (3,806 vs 3,817 chars). Runs at temperature 0:
+`...-t0-question-date-20261114T204306Z`, `...-t0-question-date-repeat-20261114T204801Z`, both clean.
+
+- Temporal 0.684 / 0.684 -> 0.789 / 0.789. `TMP_077`, `TMP_066`, `TMP_069` correct in both runs.
+- Accuracy 0.849 / 0.849 (101 of 119, best so far, up from 98 / 100). Coverage 0.950 / 0.941, answerable
+  refusals 10 -> 6 / 7. Support 0.908 / 0.974 (quote-verdict noise, both above bar).
+- Not fixed: `TMP_064` still refused with the gold passage at rank 1 (something other than the date);
+  `NUM_124` no longer counts from 2020 but still gets the arithmetic wrong.
+- 18 answerable questions still fail; temporal still furthest from its bar (4 left: `TMP_034`, `TMP_040`,
+  `TMP_064`, `TMP_049`). Biggest bucket is still the 6 retrieval misses. Decision 2 in DECISIONS.md.
+
 ### Next
 
-- As-of experiment (at temperature 0, two runs): stop presenting the as-of date as the moment the
-  question is asked; use it only when the question itself is about a point in time.
 - Retrieval: BM25 checked on the free retrieval eval against the 6 misses, then hybrid or a reranker.
 - Not-permitted signal (0 of 21 today), brought forward from Nov 20.
