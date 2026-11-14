@@ -177,7 +177,38 @@ Runs: `...-mini-...-none-...-20261114T161437Z`, `...-mini-...-low-...-20261114T1
 - Verbatim 1.0 is by construction (the parser drops non-verbatim quotes); not-permitted 0/21 is the
   known gap (Nov 20); out-of-corpus 1.0 rests on only 6 questions.
 
+### Support fix (prompt only, one change)
+
+Commit `9e09d24` "Ask for one self-contained supporting quote". Prompt revision written with the coding
+agent from my review notes. Runs: `...-none-...-support-fix-20261114T171928Z`,
+`...-none-...-support-fix-repeat-20261114T172435Z`, `...-low-...-support-fix-20261114T172909Z`.
+All clean: 0 errors, 0 truncated, 0 judge errors.
+
+| | Before: none | Before: low | After: none | After: none (repeat) | After: low | Bar |
+|---|---|---|---|---|---|---|
+| Answer accuracy | 0.798 | 0.815 | 0.781 | 0.832 | 0.798 | >= 0.88 |
+| Temporal (19) | 0.737 | 0.737 | 0.526 | 0.737 | 0.684 | >= 0.88 |
+| Contradiction (8) | 0.750 | 0.875 | 0.875 | 0.875 | 0.875 | >= 0.88 |
+| Quote supports answer | 0.515 | 0.591 | 0.930 | 0.965 | 0.964 | >= 0.82 |
+| Coverage | 0.933 | 0.908 | 0.916 | 0.924 | 0.891 | >= 0.87 |
+| Input tokens per question | 962 | 962 | 994 | 994 | 994 | <= 1,005 |
+| Output tokens per question | 127 | 191 | 140 | 138 | 213 | <= 743 |
+| p95 latency | 1.9 s | 2.5 s | 2.0 s | 2.0 s | 3.0 s | <= 10.8 s |
+
+Verbatim stays 1.0, out-of-corpus 1.0 with 0 fabricated, not-permitted 0.0, role violations 0 in every run.
+
+- Support went from 0.52 to 0.93-0.97, above the bar, with accuracy and coverage flat. The fix worked.
+- Noise is big: two identical runs differ by 0.05 accuracy and 0.21 on temporal. 10 of 119 answerable
+  questions flipped correct/incorrect, but answer-vs-refuse changed on only 3 of 146, so most of the
+  noise is in wording and the judge (the grader doesn't fix the judge's temperature). Rule from now on:
+  a single-run accuracy difference under ~0.05 means nothing.
+- Low reasoning buys nothing measurable (0.798 vs ~0.81 for none) for +55% output tokens, +1 s p95 and
+  lower coverage. Picked gpt-5.4-mini at reasoning none (DECISIONS.md, decision 1).
+- Input tokens are now the tightest bar: 994 mean, 55 of 146 questions over 1,005.
+
 ### Next
 
-- Support fix in the prompt (single change), then re-run mini-none twice and mini-low, graded with judge.
-- Provisional choice: gpt-5.4-mini at reasoning none; low stays open until the post-fix runs.
+- Shorter passage labels (`[P1]`..`[P5]`) to win back input tokens, measured on its own.
+- Grade one run twice to split judge noise from model noise (cheap).
+- Read the ~16 wrong answers and sort them; temporal is both the weakest and the noisiest slice.
+- Retrieval ablations (BM25, hybrid, reranker) after that; not-permitted signal on Nov 20.

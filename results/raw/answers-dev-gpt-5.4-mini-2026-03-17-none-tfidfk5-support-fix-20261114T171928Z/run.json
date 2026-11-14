@@ -1,0 +1,70 @@
+{
+  "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-none-tfidfk5-support-fix-20261114T171928Z",
+  "kind": "answer_eval",
+  "split": "dev",
+  "n_questions": 146,
+  "settings": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "reasoning_effort": "none",
+    "retriever": "tfidf",
+    "k": 5,
+    "max_output_tokens": 2000,
+    "concurrency": 4,
+    "rpm": null,
+    "tag": "support-fix"
+  },
+  "price": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "input_per_m": 0.75,
+    "output_per_m": 4.5,
+    "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "retrieved": "2026-11-14"
+  },
+  "served_models": [
+    "gpt-5.4-mini-2026-03-17"
+  ],
+  "git_commit": "9e09d2467130e8ff23c639c2ec24eebedc1e3338",
+  "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+  "errors": 0,
+  "truncated_replies": 0,
+  "tokens": {
+    "input_total": 145072,
+    "output_total": 20365,
+    "reasoning_total": 0,
+    "input_per_q": {
+      "mean": 993.6,
+      "p50": 977,
+      "p95": 1184,
+      "max": 1458
+    },
+    "output_per_q": {
+      "mean": 139.5,
+      "p50": 145,
+      "p95": 283,
+      "max": 331
+    },
+    "reasoning_per_q": {
+      "mean": 0.0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    }
+  },
+  "cost_usd": {
+    "total": 0.200445,
+    "per_question": 0.001373
+  },
+  "latency_ms": {
+    "mean": 1413.9,
+    "p50": 1383.0,
+    "p95": 2040.9,
+    "max": 2658.4
+  },
+  "wall_seconds": 51.9,
+  "status_counts": {
+    "answered": 110,
+    "not_in_corpus": 36,
+    "not_permitted": 0,
+    "error": 0
+  }
+}
