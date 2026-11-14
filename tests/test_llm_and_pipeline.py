@@ -180,3 +180,18 @@ def test_llm_failure_is_counted_as_an_error_not_a_refusal(monkeypatch, tmp_path,
     (run_dir,) = tmp_path.iterdir()
     run = json.loads((run_dir / "run.json").read_text())
     assert run["errors"] == 2 and run["status_counts"]["error"] == 2
+
+
+def test_latest_uses_the_run_id_timestamp_not_folder_mtime(monkeypatch, tmp_path):
+    import os, time
+    monkeypatch.setattr(config, "RAW_DIR", tmp_path)
+    older = tmp_path / "answers-dev-x-none-tfidfk5-20261114T100000Z"
+    newer = tmp_path / "answers-dev-x-none-tfidfk5-20261114T110000Z"
+    for d in (older, newer):
+        d.mkdir()
+        (d / "run.json").write_text("{}")
+    (older / "gold.jsonl").write_text("")  # grading touched the older run last
+    os.utime(older, (time.time() + 60, time.time() + 60))
+    assert answer_eval._resolve_runs(["latest"]) == [newer.name]
+    assert answer_eval._resolve_runs(["latest:2"]) == [older.name, newer.name]
+    assert answer_eval._resolve_runs(["some-run"]) == ["some-run"]

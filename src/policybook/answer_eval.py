@@ -39,6 +39,26 @@ def _git_commit() -> str:
         return "unknown"
 
 
+def _resolve_runs(tokens: list[str]) -> list[str]:
+    """Run ids, where "latest" means the newest answer-eval run and "latest:N" the newest N (oldest first).
+
+    Newest is read from the UTC timestamp at the end of each run id, never from folder modification
+    times: grading writes files into a run folder, which would make an older run look newest.
+    """
+    runs = sorted((d.name for d in config.RAW_DIR.glob("answers-*") if d.is_dir() and (d / "run.json").exists()),
+                  key=lambda name: name.rsplit("-", 1)[-1])
+    out: list[str] = []
+    for t in tokens:
+        if t == "latest" or t.startswith("latest:"):
+            n = int(t.split(":", 1)[1]) if ":" in t else 1
+            if n > len(runs):
+                raise SystemExit(f"only {len(runs)} answer runs exist")
+            out.extend(runs[-n:])
+        else:
+            out.append(t)
+    return out
+
+
 def _rel(path: Path) -> str:
     try:
         return str(path.relative_to(config.REPO_ROOT))
@@ -152,13 +172,15 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
     print(f"latency p95 {run['latency_ms'].get('p95')} ms   cost ${run['cost_usd']['total']:.4f} total, "
           f"${run['cost_usd']['per_question'] or 0:.5f}/q")
     print(f"saved {_rel(run_dir)}")
-    print(f"next: uv run policybook grade --run {run_id}" + ("" if args.split == "dev" else "  (heldout has no gold)"))
+    print(f"next: uv run policybook grade --judge --run {run_id}" + ("" if args.split == "dev" else "  (heldout has no gold)"))
     return 0
 
 
 def cmd_grade(args: argparse.Namespace) -> int:
     config.load_dotenv()
-    run_dir = config.RAW_DIR / args.run
+    (run_id,) = _resolve_runs([args.run])
+    run_dir = config.RAW_DIR / run_id
+    print(f"grading {run_id}")
     answers_path = run_dir / "answers.jsonl"
     if not answers_path.exists():
         print(f"no answers at {answers_path}", file=sys.stderr)
@@ -209,7 +231,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     cols = ["model", "effort", "k", "acc", "temporal", "contra", "verbatim", "support", "coverage",
             "ooc", "not_perm", "in/q", "out/q", "p95_s", "$/q", "err"]
     rows = []
-    for run_id in args.runs:
+    for run_id in _resolve_runs(args.runs):
         d = config.RAW_DIR / run_id
         run = json.loads((d / "run.json").read_text())
         g = {}
@@ -255,12 +277,12 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
     p.set_defaults(func=_with_env_defaults(cmd_answer_eval))
 
     g = sub.add_parser("grade", help="score a run with the official grader")
-    g.add_argument("--run", required=True, help="run id (folder name under results/raw/)")
+    g.add_argument("--run", required=True, help='run id (folder under results/raw/), or "latest"')
     g.add_argument("--judge", action="store_true", help="also call the judge model (costs API calls)")
     g.set_defaults(func=cmd_grade)
 
     c = sub.add_parser("compare", help="side-by-side table of answer-eval runs")
-    c.add_argument("runs", nargs="+", help="run ids")
+    c.add_argument("runs", nargs="+", help='run ids; "latest:N" adds the newest N runs')
     c.set_defaults(func=cmd_compare)
 
 
