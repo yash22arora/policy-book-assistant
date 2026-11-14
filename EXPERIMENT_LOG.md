@@ -41,7 +41,7 @@ Raw outputs live in `results/raw/` under the run id.
   may be "destroyed"; the gold passage (Regulation 19(2)) says records are "preserved for a minimum period of
   five years". The only shared content word is "records", while "investment adviser / advice" matches many
   other sections of the same regulation. Keyword search can't connect destroy and preserve; dense or hybrid
-  retrieval (RAG + BM25), or query rewriting, should.
+  retrieval (Embeddings + BM25), or query rewriting, should.
 - `indiafinbench_REG_167` (gold at rank 20): the domain phrase outweighs the specific ask. "credit rating
   agency" appears in almost every passage of this regulation but is rare across the corpus, so its IDF is
   high, and short passages that repeat it 2–4 times (Regulations 5(l), 9(e), 16(2)) outrank the long gold
@@ -59,3 +59,58 @@ Raw outputs live in `results/raw/` under the run id.
   key, send the top-5 TF-IDF passages to the model with one prompt and a structured JSON output (status,
   answer, citations), run all 146 dev questions, and score with `grader.py --no-judge`, then with the judge.
   BM25, hybrid search and a reranker come after, one change at a time, measured against those numbers.
+
+## 2026-11-14
+
+### Model choice (details in DECISIONS.md, decision 1)
+
+- Checked OpenAI's current models before writing any generation code. `gpt-5-mini-2025-08-07` (the
+  reference model) shuts down on 11 Dec 2026, four days after the deadline and during review, so I'm not
+  building on it.
+- `gpt-4.1-mini` is ruled out as the generator because it is the grader's judge (self-preference risk).
+  `gpt-6-luna` is ruled out for now: not named mini/nano and only an alias, no dated snapshot.
+- The cost bar is in tokens (about 1,005 in / 743 out per question, reasoning tokens count as output),
+  so high reasoning effort works against it. Plan: compare `gpt-5.4-mini-2026-03-17` at reasoning none
+  and low, and `gpt-5.4-nano-2026-03-17` at none, on all 146 dev questions with the same prompt.
+  Prices from the official model pages, read today: mini $0.75 / $4.50, nano $0.20 / $1.25 per 1M tokens.
+
+### Generation pipeline
+
+- Written with the coding agent (Claude), reviewed by me: the model client (`llm.py`: retries with
+  backoff, per-call tokens, reasoning tokens and cost, no default prices), `prices.py`, the pipeline and
+  per-question trace, and the `answer-eval`, `grade` and `compare` commands, with tests that run the whole
+  path through the official grader using a fake model.
+- Written by me: the prompt and how passages are shown (`build_messages`), the strict JSON answer schema,
+  the model-reply pydantic models, and quote normalisation matching the grader (NFKC, soft hyphens,
+  whitespace, case).
+- `parse_reply` rules, written together with the agent after a review of my first version:
+  - invalid JSON or schema mismatch -> refuse, with the reason kept in an internal `note` field;
+  - a refusal never keeps citations (the grader fails refusals that have them);
+  - invalid citations (passage not given, or quote not in the passage) are dropped one at a time instead
+    of throwing away the whole answer; if none survive, refuse;
+  - refusals always carry a plain user-facing sentence, never an error message. An empty refusal leaves
+    the grader's fabrication check incomplete, and the judge reads this text on out-of-corpus questions.
+- Prompt choices for the baseline:
+  - each passage is shown as `[passage_id][effective date] text`, plus the question's as-of date, since
+    temporal questions need dates and the passage id is what the grader checks as `section`;
+  - no instruction about "not_permitted": the retriever only returns passages the requester may see,
+    so the model has nothing to base that judgment on and would only guess. Expect role-blocked
+    questions to come back as not_in_corpus until the Nov 20 work.
+  - rough size: about 870 input tokens before the schema is added, close to the 1,005 bar. Shorter
+    passage labels and a tighter system prompt are levers to test later, one at a time.
+- Tests: 31 passing, including 9 for the `parse_reply` rules.
+
+### Runs
+
+- `answers-dev-gpt-5.4-mini-2026-03-17-none-tfidfk5-20261114T153719Z`: smoke test, 5 questions. All 5
+  failed with HTTP 429 (no API credit left); $0 spent. Kept as a failed run. Errors were recorded as
+  errors, not counted as refusals, which is what I wanted.
+- The client was retrying that 429 four times per question (36 s for 5 questions), but running out of
+  credit never fixes itself on retry. It now fails on the first attempt for that error; normal 429 rate
+  limits are still retried. Topped up the credit and re-ran.
+
+### Next
+
+- Read the five replies from the re-run smoke test (tokens per question, cost, any dropped citations),
+  then run the three-way model comparison on all 146 dev questions, grade each with the judge, and fill
+  in decision 1 with the numbers.
