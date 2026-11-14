@@ -82,7 +82,7 @@ class Hit(BaseModel):
 
 
 class LLMAnswerCitation(BaseModel):
-    passage_id: str
+    label: str  # short label from the prompt, e.g. "P1"; mapped back to a passage_id in parse_reply
     quote: str
 
 

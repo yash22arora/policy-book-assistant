@@ -129,11 +129,12 @@ def _fake_generation(monkeypatch):
     """Always cite the first word-run of the top passage: valid shape, verbatim quote."""
     from policybook.schemas import Citation, Prediction
 
-    monkeypatch.setattr(generate, "build_messages", lambda q, ps, c: [{"role": "user", "content": q.question}])
-    monkeypatch.setattr(generate, "answer_schema", lambda: None)
+    monkeypatch.setattr(generate, "build_messages",
+                        lambda q, ps, c: ([{"role": "user", "content": q.question}], {f"P{i + 1}": p for i, p in enumerate(ps)}))
+    monkeypatch.setattr(generate, "answer_schema", lambda labels=None: None)
 
-    def parse(raw, q, ps, c):
-        top = ps[0]
+    def parse(raw, q, label_map, c):
+        top = label_map["P1"]
         quote = " ".join(top.text.split()[:8])
         return Prediction(id=q.id, role=q.role, status="answered", answer=quote,
                           citations=[Citation(doc_id=top.doc_id, section=top.passage_id, quote=quote)])

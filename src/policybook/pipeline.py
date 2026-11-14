@@ -53,8 +53,11 @@ def answer_one(
         "error": None,
     }
     try:
-        messages = gen.build_messages(question, passages, corpus)
-        result = llm.complete(messages, response_schema=gen.answer_schema())
+        built = gen.build_messages(question, passages, corpus)
+        # build_messages returns (messages, label_map); a plain message list means labels = passage ids.
+        messages, label_map = built if isinstance(built, tuple) else (built, {p.passage_id: p for p in passages})
+        trace["labels"] = {label: p.passage_id for label, p in label_map.items()}
+        result = llm.complete(messages, response_schema=gen.answer_schema(list(label_map)))
     except LLMError as e:
         # A failed call is recorded as a failure, never disguised as a refusal: the status below is
         # invalid on purpose, so the grader counts it against us.
@@ -63,7 +66,7 @@ def answer_one(
         trace["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
         return row, trace
 
-    pred = gen.parse_reply(result.content, question, passages, corpus)
+    pred = gen.parse_reply(result.content, question, label_map, corpus)
     pred.cost_usd = round(result.cost_usd, 6)
     pred.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
 

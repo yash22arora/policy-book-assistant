@@ -2,9 +2,9 @@
 
 Three functions. The pipeline calls them in this order for every question:
 
-    messages = build_messages(question, passages)          -> sent to the model
-    schema   = answer_schema()                             -> the JSON shape the model must return
-    pred     = parse_reply(raw_text, question, passages)   -> what goes into answers.jsonl
+    messages, label_map = build_messages(question, passages, corpus)  -> sent to the model
+    schema = answer_schema(list(label_map))                           -> JSON shape the model must return
+    pred   = parse_reply(raw_text, question, label_map, corpus)       -> what goes into answers.jsonl
 
 What the grader checks (read grader.py again if unsure):
 - status is exactly one of: "answered", "not_in_corpus", "not_permitted".
@@ -45,32 +45,58 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
-def build_messages(question: Question, passages: list[Passage], corpus: Corpus) -> list[dict]:
-    """Returns chat messages: [{"role": "system", "content": ...}, {"role": "user", "content": ...}]."""
-    messages = []
+def build_messages(question: Question, passages: list[Passage], corpus: Corpus) -> tuple[list[dict], dict[str, Passage]]:
+    """Return (messages, label_map).
+
+    Passages are grouped under their document: one header line with the document title and effective
+    date, then each passage with a short label ([P1], [P2], ...). The long passage ids cost ~25 tokens
+    each, but they also told the model which regulation a passage came from; the header keeps that
+    context once per document instead of once per passage.
+
+    label_map is the single source of truth for what each label means. The pipeline hands it to
+    parse_reply, so the parser resolves labels against exactly what the model saw, even if this
+    function later reorders, dedupes or trims passages.
+    """
     system_prompt = """You are a helpful assistant answering questions about Indian financial regulations and internal policies. Use only the provided passages; never rely on external knowledge.
 Instructions:
-1. Passages follow `[passage_id][effective date] text`. Use `passage_id` for citations.
+1. Passages are grouped under a header with the document's title and effective date. Each passage starts with a label like [P1]. Cite passages by their label.
 2. If the passages don't contain the answer, return `status: "not_in_corpus"` with no citations. Never infer, fabricate, or cite passages you were not given.
 3. Answer clearly and concisely, strictly following the answer schema. State only facts that appear in your quote.
 4. Each quote must be one contiguous span copied exactly from the cited passage (one or more consecutive sentences) that contains every key fact in your answer. Never paraphrase, join separate fragments, or drop qualifying details. Add a second citation only if its quote independently supports the entire answer.
-5. For conflicting information, use the version in force on the question's "as of" date. Check the passage's effective date and any amendment dates written in the passage text (e.g. "w.e.f.").
+5. For conflicting information, use the version in force on the question's "as of" date. Check the document's effective date and any amendment dates written in the passage text (e.g. "w.e.f.").
 """
-    messages.append({"role": "system", "content": system_prompt})
-    user_prompt = f"Question: {question.question}\nAs of: {question.as_of}\n\nPassages:\n"
+    # Group by document, documents ordered by their best-ranked passage, passages kept in rank order.
+    groups: dict[str, list[Passage]] = {}
     for passage in passages:
-        user_prompt += f"- [{passage.passage_id}][effective {corpus.doc_of(passage.passage_id).effective_date}] {passage.text}\n"
-    messages.append({"role": "user", "content": user_prompt})
-    return messages
+        groups.setdefault(passage.doc_id, []).append(passage)
+
+    label_map: dict[str, Passage] = {}
+    lines = [f"Question: {question.question}", f"As of: {question.as_of}", "", "Passages:"]
+    for doc_id, doc_passages in groups.items():
+        doc = corpus.docs[doc_id]
+        lines.append(f"\n# {doc.title} (effective {doc.effective_date})")
+        for passage in doc_passages:
+            label = f"P{len(label_map) + 1}"
+            label_map[label] = passage
+            lines.append(f"[{label}] {passage.text}")
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": "\n".join(lines)},
+    ]
+    return messages, label_map
 
 
-def answer_schema() -> dict | None:
+def answer_schema(labels: list[str] | None = None) -> dict | None:
     """Return a JSON Schema the model's reply must match (structured outputs, strict mode).
 
     Strict mode needs: "type": "object", every property listed in "required", and
     "additionalProperties": false on every object (including the citation items).
-    Return None from here instead if you want to try plain JSON prompting without a schema.
+    With `labels`, the citation label is an enum, so the model can only cite passages it was shown.
     """
+    label_schema: dict = {"type": "string"}
+    if labels:
+        label_schema["enum"] = list(labels)
     return {
         "type": "object",
         "properties": {
@@ -81,10 +107,10 @@ def answer_schema() -> dict | None:
                 "items": {
                     "type": "object",
                     "properties": {
-                        "passage_id": {"type": "string"},
+                        "label": label_schema,
                         "quote": {"type": "string"},
                     },
-                    "required": ["passage_id", "quote"],
+                    "required": ["label", "quote"],
                     "additionalProperties": False,
                 },
             },
@@ -114,13 +140,22 @@ def _refuse(question: Question, status: str = "not_in_corpus", answer: str = "",
     )
 
 
-def parse_reply(raw: str, question: Question, passages: list[Passage], corpus: Corpus) -> Prediction:
+def _clean_label(label: str) -> str:
+    """Accept small variations: "[P1]", "p1", "P01", "Passage 1", "1" -> "P1"."""
+    t = re.sub(r"[\[\]\s]|passage", "", label, flags=re.IGNORECASE).upper()
+    if t.isdigit():
+        t = "P" + t
+    m = re.fullmatch(r"P0*(\d+)", t)
+    return f"P{m.group(1)}" if m else label.strip()
+
+
+def parse_reply(raw: str, question: Question, label_map: dict[str, Passage], corpus: Corpus) -> Prediction:
     """Turns the model's raw text into a Prediction. Never raises: returns a safe Prediction instead.
 
     Rules:
     - Reply isn't valid JSON / doesn't match the schema -> refuse, reason in `note`.
     - Model refuses -> keep its status and wording, but strip any citations it attached.
-    - Model answers -> keep only citations that point at a passage it was given AND whose quote
+    - Model answers -> keep only citations whose label maps to a passage it was shown AND whose quote
       appears in that passage (compared the way the grader compares). Drop the rest, one by one.
     - Model answers but no valid citation survives -> refuse: an uncited answer can't be trusted.
     """
@@ -133,20 +168,19 @@ def parse_reply(raw: str, question: Question, passages: list[Passage], corpus: C
         note = f"stripped {len(reply.citations)} citation(s) from a refusal" if reply.citations else None
         return _refuse(question, status=reply.status, answer=reply.answer, note=note)
 
-    by_id = {p.passage_id: p for p in passages}
     citations: list[Citation] = []
     dropped: list[str] = []
     seen: set[tuple[str, str]] = set()
 
     for c in reply.citations:
-        passage = by_id.get(c.passage_id)
+        passage = label_map.get(_clean_label(c.label))
         if passage is None:
-            dropped.append(f"{c.passage_id}: not one of the passages given")
+            dropped.append(f"{c.label}: not one of the passages given")
             continue
         if not norm(c.quote) or norm(c.quote) not in norm(passage.text):
-            dropped.append(f"{c.passage_id}: quote not found in passage")
+            dropped.append(f"{c.label} ({passage.passage_id}): quote not found in passage")
             continue
-        key = (c.passage_id, norm(c.quote))
+        key = (passage.passage_id, norm(c.quote))
         if key in seen:  # same quote cited twice
             continue
         seen.add(key)
