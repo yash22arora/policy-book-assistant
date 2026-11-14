@@ -148,8 +148,36 @@ Raw outputs live in `results/raw/` under the run id.
   is the expected baseline gap: a role-blocked refusal needs a retrieval-side signal (a better match
   existed but was blocked), not a prompt change. Planned for Nov 20.
 
+### Model comparison (full dev set, 146 questions, TF-IDF top-5, same prompt, graded with judge)
+
+Runs: `...-mini-...-none-...-20261114T161437Z`, `...-mini-...-low-...-20261114T162912Z`,
+`...-nano-...-none-...-20261114T163949Z`. All three: 0 errors, 0 truncated replies, 0 judge errors.
+
+| | mini, none | mini, low | nano, none | Bar |
+|---|---|---|---|---|
+| Answer accuracy | 0.798 | 0.815 | 0.714 | >= 0.88 |
+| Temporal (19 questions) | 0.737 | 0.737 | 0.579 | >= 0.88 |
+| Contradiction (8 questions) | 0.750 | 0.875 | 0.750 | >= 0.88 |
+| Quote verbatim | 1.000 | 1.000 | 1.000 | >= 0.92 |
+| Quote supports answer | 0.515 | 0.591 | 0.702 | >= 0.82 |
+| Coverage | 0.933 | 0.908 | 0.807 | >= 0.87 |
+| Out-of-corpus refusal / fabricated | 1.0 / 0 | 1.0 / 0 | 1.0 / 0 | >= 0.95 / 0 |
+| Not-permitted refusal | 0.0 | 0.0 | 0.0 | >= 0.87 |
+| Role violations | 0 | 0 | 0 | 0 |
+| Output tokens per question | 127 | 191 (68 reasoning) | 146 | <= 743 |
+| p95 latency (concurrency 4) | 1.9 s | 2.5 s | 3.5 s | <= 10.8 s |
+| Cost per dev run | $0.19 | $0.23 | $0.05 | |
+
+- Support is the main gap, and it's my prompt: the judge sees only the quote and asks whether it verifies
+  the answer's key facts alone, but "short span" made the model split answers across partial quotes
+  (support: 1st citation 0.65, 2nd 0.30, 3rd+ 0.0). Fix: one self-contained quote holding every key fact.
+- Low vs none: +2 correct (97 vs 95 of 119) is likely noise, at +50% output tokens and +0.6 s p95.
+  Re-test both after the support fix, and repeat mini-none once to measure run-to-run noise.
+- Nano is out: accuracy 0.71, temporal 0.58, coverage below the bar.
+- Verbatim 1.0 is by construction (the parser drops non-verbatim quotes); not-permitted 0/21 is the
+  known gap (Nov 20); out-of-corpus 1.0 rests on only 6 questions.
+
 ### Next
 
-- Full dev runs for the three-way model comparison (5.4-mini none, 5.4-mini low, 5.4-nano none), each
-  graded with the judge, then `compare` and fill in decision 1 with the numbers.
-- Check the input-token average on the full run before cutting the prompt.
+- Support fix in the prompt (single change), then re-run mini-none twice and mini-low, graded with judge.
+- Provisional choice: gpt-5.4-mini at reasoning none; low stays open until the post-fix runs.
