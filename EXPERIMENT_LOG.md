@@ -266,6 +266,29 @@ Commit `27e7940`. Runs: `...-rule5-20261114T194342Z`, `...-rule5-repeat-20261114
 - Also fixed `grade`/`compare` picking the "latest" run by folder time, which graded run 1 twice. They
   now pick by the timestamp in the run id (commit `2fed402`).
 
+### Judge noise vs model noise
+
+- Rule-5 run 1 was graded twice by accident (same answers, judge called again). Accuracy 0.8403 both
+  times, temporal 0.6316 both times, coverage and contradiction identical. Only support moved
+  (0.9145 vs 0.9402, ~3 of ~117 quote verdicts).
+- So the 0.05-0.06 accuracy swing between identical runs is the model writing different answers, not
+  the judge. The judge is stable on fixed text but sensitive to wording (`NUM_108`: "305 total clients"
+  passed once, "305 clients" failed once). I'd assumed it was mostly judge noise; it isn't.
+- Consequence: re-grading doesn't reduce noise, only more answer runs do. Support gaps under ~0.03 are
+  noise too. Next: see if `temperature: 0` is accepted at reasoning none, to cut variance at the source.
+
+### Error analysis (29 answerable questions wrong or refused in either rule-5 run)
+
+- 16 fail in both runs: 6 retrieval misses (gold not in top 5; all in the CRA and AIF regulations with
+  many look-alike sections), 4 "as of" misreads, 2 numeric/date reasoning slips (`NUM_009`, `NUM_114`),
+  2 incomplete or over-complete answers (`TMP_034`, `REG_023`), 1 judge error (`NUM_074`: "₹33,000 crore"
+  matches the gold, marked incorrect twice).
+- "As of" is 2020-01-01 for 94 of 146 dev questions (16 of 19 temporal), and the gold answers ignore it
+  ("when was X introduced?" expects 2023 with as-of 2020). The model takes it literally: refused
+  `TMP_064`, `TMP_077`, `TMP_066` with the gold passage at rank 1, and computed `NUM_124` as of 2020.
+- 13 fail in one run only: wording-sensitive grading and the model flipping between answer and refusal.
+- Fixing retrieval and the as-of reading alone would add ~10 correct, ~0.89, over the 0.88 bar.
+
 ### Next
 
 - Read the ~20 wrong or refused answerable questions and sort them; temporal is still the weakest slice.
