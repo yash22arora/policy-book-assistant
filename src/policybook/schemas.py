@@ -78,6 +78,18 @@ class Hit(BaseModel):
     score: float
     rank: int
 
+# ---------- LLM Schema (model's reply) ----------
+
+
+class LLMAnswerCitation(BaseModel):
+    passage_id: str
+    quote: str
+
+
+class LLMAnswer(BaseModel):
+    status: Status
+    answer: str
+    citations: list[LLMAnswerCitation]
 
 # ---------- answers (the prediction format the grader reads) ----------
 
@@ -90,8 +102,10 @@ class Citation(BaseModel):
 
 class Prediction(BaseModel):
     id: str
+    role: Role
     status: Status
     answer: str = ""
+    note: str | None = None
     citations: list[Citation] = Field(default_factory=list)
     cost_usd: float = 0.0
     latency_ms: float = 0.0
