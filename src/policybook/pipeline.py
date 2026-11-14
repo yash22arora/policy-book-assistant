@@ -1,0 +1,84 @@
+"""One question in, one graded answer out: retrieve -> prompt -> model -> parse.
+
+Also records a trace per question (hits, tokens, cost, latency, raw reply) so every answer can be
+explained later, which is what the reviewer's technical conversation asks for.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from policybook import generate
+from policybook.data import Corpus
+from policybook.llm import LLMClient, LLMError
+from policybook.retrieval.base import Retriever
+from policybook.schemas import Question
+
+
+@dataclass
+class Generator:
+    """The three generation hooks. answer_one uses policybook.generate unless given others."""
+
+    build_messages: Callable
+    answer_schema: Callable
+    parse_reply: Callable
+
+    @classmethod
+    def default(cls) -> "Generator":
+        # Looked up at call time, so edits to generate.py (and test fakes) are always picked up.
+        return cls(generate.build_messages, generate.answer_schema, generate.parse_reply)
+
+
+def answer_one(
+    question: Question,
+    corpus: Corpus,
+    retriever: Retriever,
+    llm: LLMClient,
+    k: int,
+    gen: Generator | None = None,
+) -> tuple[dict, dict]:
+    """Return (answer_row, trace_row). answer_row is exactly what the grader reads."""
+    gen = gen or Generator.default()
+    t0 = time.perf_counter()
+    hits = retriever.search(question.question, k=k, role=question.role, as_of=question.as_of)
+    passages = [corpus.by_id[h.passage_id] for h in hits]
+
+    trace: dict[str, Any] = {
+        "id": question.id,
+        "role": question.role,
+        "as_of": str(question.as_of) if question.as_of else None,
+        "hits": [h.model_dump() for h in hits],
+        "error": None,
+    }
+    try:
+        messages = gen.build_messages(question, passages, corpus)
+        result = llm.complete(messages, response_schema=gen.answer_schema())
+    except LLMError as e:
+        # A failed call is recorded as a failure, never disguised as a refusal: the status below is
+        # invalid on purpose, so the grader counts it against us.
+        trace["error"] = f"llm: {e}"
+        row = {"id": question.id, "role": question.role, "status": "error", "answer": "", "citations": []}
+        trace["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
+        return row, trace
+
+    pred = gen.parse_reply(result.content, question, passages, corpus)
+    pred.cost_usd = round(result.cost_usd, 6)
+    pred.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+
+    trace.update(
+        {
+            "served_model": result.model,
+            "input_tokens": result.input_tokens,
+            "output_tokens": result.output_tokens,
+            "reasoning_tokens": result.reasoning_tokens,
+            "cost_usd": pred.cost_usd,
+            "llm_latency_ms": round(result.latency_ms, 1),
+            "latency_ms": pred.latency_ms,
+            "attempts": result.attempts,
+            "finish_reason": result.finish_reason,
+            "raw_reply": result.content,
+        }
+    )
+    return pred.model_dump(mode="json"), trace

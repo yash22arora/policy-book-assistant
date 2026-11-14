@@ -2,6 +2,8 @@
 
 Commands
   retrieval-eval   score a retriever against the dev set's gold citations (no API calls, free)
+  answer-eval      answer questions end to end with a model (costs API calls)
+  grade            score an answer-eval run with the official grader (--judge costs API calls)
 """
 
 from __future__ import annotations
@@ -134,6 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
     p.add_argument("--k", default="1,3,5,10,20", help="comma-separated cut-offs")
     p.set_defaults(func=cmd_retrieval_eval)
+
+    from policybook.answer_eval import add_commands
+
+    add_commands(sub)
 
     args = parser.parse_args(argv)
     return args.func(args)
