@@ -98,9 +98,9 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
     corpus = load_corpus()
     retriever = REGISTRY[args.retriever](corpus)
     llm = LLMClient(model=model, reasoning_effort=effort, max_output_tokens=args.max_output_tokens,
-                    rpm=args.rpm or None)
+                    rpm=args.rpm or None, temperature=args.temperature)
 
-    tag = f"-{args.tag}" if args.tag else ""
+    tag = (f"-t{args.temperature:g}" if args.temperature is not None else "") + (f"-{args.tag}" if args.tag else "")
     run_id = (f"answers-{args.split}-{model}-{args.reasoning}-{args.retriever}k{args.k}{tag}-"
               f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}")
     run_dir = config.RAW_DIR / run_id
@@ -143,7 +143,8 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
         "n_questions": len(questions),
         "settings": {"model": model, "reasoning_effort": args.reasoning, "retriever": args.retriever,
                      "k": args.k, "max_output_tokens": args.max_output_tokens,
-                     "concurrency": args.concurrency, "rpm": args.rpm, "tag": args.tag},
+                     "concurrency": args.concurrency, "rpm": args.rpm,
+                     "temperature": args.temperature, "tag": args.tag},
         "price": {"model": model, "input_per_m": p.input_per_m, "output_per_m": p.output_per_m,
                   "source": p.source, "retrieved": p.retrieved},
         "served_models": sorted({t["served_model"] for t in ok}),
@@ -242,7 +243,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
         sl = g.get("slices", {})
         st = run["settings"]
         p95 = run["latency_ms"].get("p95")
-        rows.append([st["model"].replace("-2026-03-17", "").replace("-2025-08-07", ""), st["reasoning_effort"],
+        effort = st["reasoning_effort"] + (f"/t{st['temperature']:g}" if st.get("temperature") is not None else "")
+        rows.append([st["model"].replace("-2026-03-17", "").replace("-2025-08-07", ""), effort,
                      st["k"], g.get("answer_accuracy"), sl.get("temporal", {}).get("answer_accuracy"),
                      sl.get("contradiction", {}).get("answer_accuracy"), g.get("citation_verbatim_rate"),
                      g.get("citation_support_rate"), g.get("answered_rate_on_answerable"),
@@ -271,6 +273,8 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--ids", default="", help="comma-separated question ids")
     p.add_argument("--concurrency", type=int, default=4)
     p.add_argument("--max-output-tokens", type=int, default=2000)
+    p.add_argument("--temperature", type=float, default=None,
+                   help="sampling temperature; default $LLM_TEMPERATURE or provider default (not sent)")
     p.add_argument("--rpm", type=float, default=None,
                    help="cap on requests per minute (match your account's limit). Default $LLM_RPM or no cap")
     p.add_argument("--tag", default="", help="short label added to the run id")
@@ -296,6 +300,8 @@ def _with_env_defaults(fn):
             print("set --model or LLM_MODEL in .env", file=sys.stderr)
             return 2
         args.reasoning = args.reasoning or os.environ.get("LLM_REASONING_EFFORT") or "none"
+        if args.temperature is None and os.environ.get("LLM_TEMPERATURE"):
+            args.temperature = float(os.environ["LLM_TEMPERATURE"])
         if args.rpm is None and os.environ.get("LLM_RPM"):
             args.rpm = float(os.environ["LLM_RPM"])
         return fn(args)

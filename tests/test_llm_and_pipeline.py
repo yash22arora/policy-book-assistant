@@ -109,11 +109,24 @@ def test_rate_limiter_spaces_requests(monkeypatch):
     assert slept == [6.0, 12.0]
 
 
+def test_temperature_is_sent_only_when_set():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return _ok_response()
+
+    LLMClient(MODEL, api_key="x", transport=httpx.MockTransport(handler)).complete([{"role": "user", "content": "hi"}])
+    LLMClient(MODEL, api_key="x", temperature=0, transport=httpx.MockTransport(handler)).complete([{"role": "user", "content": "hi"}])
+    assert "temperature" not in seen[0]
+    assert seen[1]["temperature"] == 0
+
+
 # ---------- end to end with fakes: answer-eval -> answers.jsonl -> official grader ----------
 
 
 class FakeLLM:
-    def __init__(self, model, reasoning_effort=None, max_output_tokens=2000, rpm=None):
+    def __init__(self, model, reasoning_effort=None, max_output_tokens=2000, rpm=None, temperature=None):
         self.model = model
 
     def complete(self, messages, response_schema=None):

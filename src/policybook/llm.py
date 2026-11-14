@@ -98,6 +98,7 @@ class LLMClient:
         timeout_s: float = 60.0,
         max_attempts: int = 6,
         rpm: float | None = None,  # requests per minute cap; None = no pacing
+        temperature: float | None = None,  # None = provider default (reasoning models reject it)
         transport: httpx.BaseTransport | None = None,  # tests inject a fake transport
     ) -> None:
         price_for(model)  # fail fast on an unpriced model
@@ -106,6 +107,7 @@ class LLMClient:
         self.model = model
         self.reasoning_effort = reasoning_effort
         self.max_output_tokens = max_output_tokens
+        self.temperature = temperature
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         key = api_key or os.environ.get("LLM_API_KEY")
         if not key:
@@ -122,10 +124,12 @@ class LLMClient:
         body: dict = {
             "model": self.model,
             "messages": messages,
-            # No `temperature`: current reasoning models reject it. `max_completion_tokens` caps
-            # visible output AND reasoning tokens together.
+            # `max_completion_tokens` caps visible output AND reasoning tokens together.
             "max_completion_tokens": self.max_output_tokens,
         }
+        # Only sent when set: reasoning models reject it, and some accept it with reasoning off.
+        if self.temperature is not None:
+            body["temperature"] = self.temperature
         if self.reasoning_effort is not None:
             body["reasoning_effort"] = self.reasoning_effort
         if response_schema is not None:
