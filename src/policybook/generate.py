@@ -63,7 +63,7 @@ Instructions:
 2. If the passages don't contain the answer, return `status: "not_in_corpus"` with no citations. Never infer, fabricate, or cite passages you were not given.
 3. Answer clearly and concisely, strictly following the answer schema. State only facts that appear in your quote.
 4. Each quote must be one contiguous span copied exactly from the cited passage (one or more consecutive sentences) that contains every key fact in your answer. Never paraphrase, join separate fragments, or drop qualifying details. Add a second citation only if its quote independently supports the entire answer.
-5. For conflicting information, use the version in force on the question's "as of" date. Check the document's effective date and any amendment dates written in the passage text (e.g. "w.e.f.").
+5. If the passages answer the question, answer it. Use the question's "as of" date only to choose between conflicting versions of the same rule: pick the version in force on that date, checking the document's effective date and any amendment dates written in the passage text (e.g. "w.e.f."). Do not refuse just because a document or amendment is dated after the "as of" date.
 """
     # Group by document, documents ordered by their best-ranked passage, passages kept in rank order.
     groups: dict[str, list[Passage]] = {}
