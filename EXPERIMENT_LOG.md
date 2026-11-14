@@ -252,3 +252,22 @@ Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0 throughout.
   date in a header, rule 5 ("use the version in force on the as-of date") seems to tip the model into
   refusing. The dev set's as-of dates don't always constrain the answer that way (`NUM_012` has 2031).
 - Keeping grouping. Next change: reword rule 5 so dates only choose between conflicting versions.
+
+### Rule 5: as-of date only picks between versions (prompt only, one change)
+
+Commit `27e7940`. Runs: `...-rule5-20261114T194342Z`, `...-rule5-repeat-20261114T194516Z`, both clean.
+
+- Coverage recovered in both runs: 0.882 -> 0.924 / 0.908, answerable questions refused 14 -> 9 / 11.
+  `REG_112` now answered correctly in both; `TMP_066` still refused in both.
+- Accuracy 0.840 / 0.781 (100 / 93 of 119): first run looked like a jump, the repeat didn't. Average
+  +3 questions vs grouped, inside the noise. Not claiming an accuracy gain.
+- Temporal flat (0.632 / 0.579), support steady (~0.94), input 902 -> 941 tokens (longer rule), still
+  under 1,005. Keeping the change.
+- Also fixed `grade`/`compare` picking the "latest" run by folder time, which graded run 1 twice. They
+  now pick by the timestamp in the run id (commit `2fed402`).
+
+### Next
+
+- Read the ~20 wrong or refused answerable questions and sort them; temporal is still the weakest slice.
+- Grade one run twice to split judge noise from model noise.
+- Retrieval ablations (BM25, hybrid, reranker); not-permitted signal on Nov 20.

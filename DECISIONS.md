@@ -121,6 +121,6 @@ watching it.
   question against 1,005). The cheap fix was replacing long passage ids with `[P1]`..`[P5]`, but those
   ids were also the only thing telling the model which regulation a passage came from. So I grouped
   passages under one header per document (title and effective date) instead of dropping that context.
-  Input fell to 902 with accuracy flat. It cost some coverage (0.92 -> 0.882), which I think comes from
-  the date wording in the prompt rather than the grouping itself; testing that next (EXPERIMENT_LOG,
-  2026-11-15).
+  Input fell to 902 with accuracy flat. It cost some coverage (0.92 -> 0.882), which turned out to be the date wording in the prompt,
+  not the grouping: once rule 5 said to use the as-of date only to choose between versions, coverage
+  came back to 0.924 / 0.908 over two runs (EXPERIMENT_LOG, 2026-11-15).
