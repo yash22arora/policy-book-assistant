@@ -63,7 +63,7 @@ Instructions:
 2. If the passages don't contain the answer, return `status: "not_in_corpus"` with no citations. Never infer, fabricate, or cite passages you were not given.
 3. Answer clearly and concisely, strictly following the answer schema. State only facts that appear in your quote.
 4. Each quote must be one contiguous span copied exactly from the cited passage (one or more consecutive sentences) that contains every key fact in your answer. Never paraphrase, join separate fragments, or drop qualifying details. Add a second citation only if its quote independently supports the entire answer.
-5. If the passages answer the question, answer it. Use the question's "as of" date only to choose between conflicting versions of the same rule: pick the version in force on that date, checking the document's effective date and any amendment dates written in the passage text (e.g. "w.e.f."). Do not refuse just because a document or amendment is dated after the "as of" date.
+5. If the passages answer the question, answer it. Use the question date only when the question asks what applied at a particular time (e.g. "currently", "before the amendment"): then pick the version in force on that date, checking effective and "w.e.f." dates. Otherwise ignore it: don't refuse, call a rule "not yet in force", or count durations from it.
 """
     # Group by document, documents ordered by their best-ranked passage, passages kept in rank order.
     groups: dict[str, list[Passage]] = {}
@@ -71,7 +71,9 @@ Instructions:
         groups.setdefault(passage.doc_id, []).append(passage)
 
     label_map: dict[str, Passage] = {}
-    lines = [f"Question: {question.question}", f"As of: {question.as_of}", "", "Passages:"]
+    lines = [f"Question: {question.question}",
+             f"Question date: {question.as_of}",
+             "", "Passages:"]
     for doc_id, doc_passages in groups.items():
         doc = corpus.docs[doc_id]
         lines.append(f"\n# {doc.title} (effective {doc.effective_date})")
