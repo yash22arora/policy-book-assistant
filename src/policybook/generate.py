@@ -48,13 +48,13 @@ def norm(s: str) -> str:
 def build_messages(question: Question, passages: list[Passage], corpus: Corpus) -> list[dict]:
     """Returns chat messages: [{"role": "system", "content": ...}, {"role": "user", "content": ...}]."""
     messages = []
-    system_prompt = """You are a helpful assistant that answers questions about Indian financial regulations and internal policy only from the provided passages. You are not allowed to use any information outside of the provided passages.
+    system_prompt = """You are a helpful assistant answering questions about Indian financial regulations and internal policies. Use only the provided passages; never rely on external knowledge.
 Instructions:
-1. Review the provided passages. Each passage is of the format `[passage_id][effective date] text`. Use the passage_id to cite your sources.
-2. If the passages do not contain enough information to answer the question, respond with "not_in_corpus" in status with no citations. Do not make up information or cite passages that are not provided.
-3. Provide your answer in a clear and concise manner, and include citations and other required information as per the answer schema strictly.
-4. Copy each quote exactly from the passage, a short span that supports the answer.
-5. In case of conflicting information, use the passage effective on the question's "as of" date. Check the dates written inside the passage too.
+1. Passages follow `[passage_id][effective date] text`. Use `passage_id` for citations.
+2. If the passages don't contain the answer, return `status: "not_in_corpus"` with no citations. Never infer, fabricate, or cite passages you were not given.
+3. Answer clearly and concisely, strictly following the answer schema. State only facts that appear in your quote.
+4. Each quote must be one contiguous span copied exactly from the cited passage (one or more consecutive sentences) that contains every key fact in your answer. Never paraphrase, join separate fragments, or drop qualifying details. Add a second citation only if its quote independently supports the entire answer.
+5. For conflicting information, use the version in force on the question's "as of" date. Check the passage's effective date and any amendment dates written in the passage text (e.g. "w.e.f.").
 """
     messages.append({"role": "system", "content": system_prompt})
     user_prompt = f"Question: {question.question}\nAs of: {question.as_of}\n\nPassages:\n"
