@@ -109,8 +109,32 @@ Raw outputs live in `results/raw/` under the run id.
   credit never fixes itself on retry. It now fails on the first attempt for that error; normal 429 rate
   limits are still retried. Topped up the credit and re-ran.
 
+- `answers-dev-gpt-5.4-mini-2026-03-17-none-tfidfk5-20261114T154544Z`: the same 5-question smoke test
+  after topping up. 0 errors, 0 truncated replies. 4 answered with one valid citation each (no citations
+  dropped), 1 refused. Cost $0.0057 in total, $0.0011 per question, so a full 146-question dev run should
+  be about $0.17 before judge calls. p95 latency 2.1 s at concurrency 4. Reasoning effort none really
+  does mean zero reasoning tokens.
+
+### Token budget
+
+- Output: 91 tokens per question on average (max 184), far under the 743 bar.
+- Input: 966 tokens per question on average, just under the 1,005 bar, and the p95 (1,152) is over it.
+  Only 5 questions, so I'll confirm on the full dev run before changing anything.
+- If it holds, the levers to try, one at a time and measured: shorter passage labels in the prompt
+  (`[P1]`..`[P5]` mapped back to the real ids in `parse_reply`; each full passage id is roughly 25
+  tokens), a tighter system prompt (rules 1 and 4 add little), and fewer passages (k=4) only if recall
+  allows it (TF-IDF recall@5 0.924 vs recall@3 0.840).
+
+### Failure taxonomy (answers)
+
+- `indiafinbench_NUM_012` (public user, expected `not_permitted`): came back `not_in_corpus` with an empty
+  answer, so the default refusal sentence was used. The answer lives in a document the requester can't
+  see, and the model is only shown permitted passages, so it can't tell "withheld" from "missing". This
+  is the expected baseline gap: a role-blocked refusal needs a retrieval-side signal (a better match
+  existed but was blocked), not a prompt change. Planned for Nov 20.
+
 ### Next
 
-- Read the five replies from the re-run smoke test (tokens per question, cost, any dropped citations),
-  then run the three-way model comparison on all 146 dev questions, grade each with the judge, and fill
-  in decision 1 with the numbers.
+- Full dev runs for the three-way model comparison (5.4-mini none, 5.4-mini low, 5.4-nano none), each
+  graded with the judge, then `compare` and fill in decision 1 with the numbers.
+- Check the input-token average on the full run before cutting the prompt.
