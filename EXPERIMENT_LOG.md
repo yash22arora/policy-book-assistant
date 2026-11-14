@@ -153,20 +153,20 @@ Raw outputs live in `results/raw/` under the run id.
 Runs: `...-mini-...-none-...-20261114T161437Z`, `...-mini-...-low-...-20261114T162912Z`,
 `...-nano-...-none-...-20261114T163949Z`. All three: 0 errors, 0 truncated replies, 0 judge errors.
 
-| | mini, none | mini, low | nano, none | Bar |
-|---|---|---|---|---|
-| Answer accuracy | 0.798 | 0.815 | 0.714 | >= 0.88 |
-| Temporal (19 questions) | 0.737 | 0.737 | 0.579 | >= 0.88 |
-| Contradiction (8 questions) | 0.750 | 0.875 | 0.750 | >= 0.88 |
-| Quote verbatim | 1.000 | 1.000 | 1.000 | >= 0.92 |
-| Quote supports answer | 0.515 | 0.591 | 0.702 | >= 0.82 |
-| Coverage | 0.933 | 0.908 | 0.807 | >= 0.87 |
-| Out-of-corpus refusal / fabricated | 1.0 / 0 | 1.0 / 0 | 1.0 / 0 | >= 0.95 / 0 |
-| Not-permitted refusal | 0.0 | 0.0 | 0.0 | >= 0.87 |
-| Role violations | 0 | 0 | 0 | 0 |
-| Output tokens per question | 127 | 191 (68 reasoning) | 146 | <= 743 |
-| p95 latency (concurrency 4) | 1.9 s | 2.5 s | 3.5 s | <= 10.8 s |
-| Cost per dev run | $0.19 | $0.23 | $0.05 | |
+|                                    | mini, none | mini, low          | nano, none | Bar         |
+| ---------------------------------- | ---------- | ------------------ | ---------- | ----------- |
+| Answer accuracy                    | 0.798      | 0.815              | 0.714      | >= 0.88     |
+| Temporal (19 questions)            | 0.737      | 0.737              | 0.579      | >= 0.88     |
+| Contradiction (8 questions)        | 0.750      | 0.875              | 0.750      | >= 0.88     |
+| Quote verbatim                     | 1.000      | 1.000              | 1.000      | >= 0.92     |
+| Quote supports answer              | 0.515      | 0.591              | 0.702      | >= 0.82     |
+| Coverage                           | 0.933      | 0.908              | 0.807      | >= 0.87     |
+| Out-of-corpus refusal / fabricated | 1.0 / 0    | 1.0 / 0            | 1.0 / 0    | >= 0.95 / 0 |
+| Not-permitted refusal              | 0.0        | 0.0                | 0.0        | >= 0.87     |
+| Role violations                    | 0          | 0                  | 0          | 0           |
+| Output tokens per question         | 127        | 191 (68 reasoning) | 146        | <= 743      |
+| p95 latency (concurrency 4)        | 1.9 s      | 2.5 s              | 3.5 s      | <= 10.8 s   |
+| Cost per dev run                   | $0.19      | $0.23              | $0.05      |             |
 
 - Support is the main gap, and it's my prompt: the judge sees only the quote and asks whether it verifies
   the answer's key facts alone, but "short span" made the model split answers across partial quotes
@@ -184,20 +184,20 @@ agent from my review notes. Runs: `...-none-...-support-fix-20261114T171928Z`,
 `...-none-...-support-fix-repeat-20261114T172435Z`, `...-low-...-support-fix-20261114T172909Z`.
 All clean: 0 errors, 0 truncated, 0 judge errors.
 
-| | Before: none | Before: low | After: none | After: none (repeat) | After: low | Bar |
-|---|---|---|---|---|---|---|
-| Answer accuracy | 0.798 | 0.815 | 0.781 | 0.832 | 0.798 | >= 0.88 |
-| Temporal (19) | 0.737 | 0.737 | 0.526 | 0.737 | 0.684 | >= 0.88 |
-| Contradiction (8) | 0.750 | 0.875 | 0.875 | 0.875 | 0.875 | >= 0.88 |
-| Quote supports answer | 0.515 | 0.591 | 0.930 | 0.965 | 0.964 | >= 0.82 |
-| Coverage | 0.933 | 0.908 | 0.916 | 0.924 | 0.891 | >= 0.87 |
-| Input tokens per question | 962 | 962 | 994 | 994 | 994 | <= 1,005 |
-| Output tokens per question | 127 | 191 | 140 | 138 | 213 | <= 743 |
-| p95 latency | 1.9 s | 2.5 s | 2.0 s | 2.0 s | 3.0 s | <= 10.8 s |
+|                            | Before: none | Before: low | After: none | After: none (repeat) | After: low | Bar       |
+| -------------------------- | ------------ | ----------- | ----------- | -------------------- | ---------- | --------- |
+| Answer accuracy            | 0.798        | 0.815       | 0.781       | 0.832                | 0.798      | >= 0.88   |
+| Temporal (19)              | 0.737        | 0.737       | 0.526       | 0.737                | 0.684      | >= 0.88   |
+| Contradiction (8)          | 0.750        | 0.875       | 0.875       | 0.875                | 0.875      | >= 0.88   |
+| Quote supports answer      | 0.515        | 0.591       | 0.930       | 0.965                | 0.964      | >= 0.82   |
+| Coverage                   | 0.933        | 0.908       | 0.916       | 0.924                | 0.891      | >= 0.87   |
+| Input tokens per question  | 962          | 962         | 994         | 994                  | 994        | <= 1,005  |
+| Output tokens per question | 127          | 191         | 140         | 138                  | 213        | <= 743    |
+| p95 latency                | 1.9 s        | 2.5 s       | 2.0 s       | 2.0 s                | 3.0 s      | <= 10.8 s |
 
 Verbatim stays 1.0, out-of-corpus 1.0 with 0 fabricated, not-permitted 0.0, role violations 0 in every run.
 
-- Support went from 0.52 to 0.93-0.97, above the bar, with accuracy and coverage flat. The fix worked.
+- Support went from **0.52** to **0.93-0.97**, above the bar, with accuracy and coverage flat. The fix worked.
 - Noise is big: two identical runs differ by 0.05 accuracy and 0.21 on temporal. 10 of 119 answerable
   questions flipped correct/incorrect, but answer-vs-refuse changed on only 3 of 146, so most of the
   noise is in wording and the judge (the grader doesn't fix the judge's temperature). Rule from now on:
@@ -212,3 +212,43 @@ Verbatim stays 1.0, out-of-corpus 1.0 with 0 fabricated, not-permitted 0.0, role
 - Grade one run twice to split judge noise from model noise (cheap).
 - Read the ~16 wrong answers and sort them; temporal is both the weakest and the noisiest slice.
 - Retrieval ablations (BM25, hybrid, reranker) after that; not-permitted signal on Nov 20.
+
+## 2026-11-15
+
+### Grouping passages under their document (prompt + plumbing, one change)
+
+Commit `1abf9d6`. Instead of repeating the long passage id on every passage, each document's title and
+effective date is printed once and its passages are labelled `[P1]`..`[P5]`. Implemented by the coding
+agent at my direction. Keeping the document name was deliberate: the long ids were ugly but told the
+model which regulation a passage came from, and many questions name the regulation. Dropping that to
+save tokens could cost accuracy. `build_messages` now returns the label map, the pipeline passes that
+same map to `parse_reply` (so labels can't drift if passages are ever reordered or trimmed), the trace
+records it, and the schema only accepts labels that were shown.
+
+Runs: `...-grouped-20261114T191953Z`, `...-grouped-repeat-20261114T192515Z`, compared two-vs-two with the
+support-fix runs. All clean: 0 errors, 0 judge errors.
+
+|                            | Support fix (run 1) | Support fix (run 2) | Grouped (run 1) | Grouped (run 2) | Bar       |
+| -------------------------- | ------------------- | ------------------- | --------------- | --------------- | --------- |
+| Answer accuracy            | 0.781               | 0.832               | 0.798           | 0.773           | >= 0.88   |
+| Temporal (19)              | 0.526               | 0.737               | 0.579           | 0.632           | >= 0.88   |
+| Contradiction (8)          | 0.875               | 0.875               | 0.875           | 0.875           | >= 0.88   |
+| Quote supports answer      | 0.930               | 0.965               | 0.938           | 0.936           | >= 0.82   |
+| Coverage                   | 0.916               | 0.924               | 0.882           | 0.882           | >= 0.87   |
+| Input tokens per question  | 994                 | 994                 | 902             | 902             | <= 1,005  |
+| Questions over 1,005 input | 55                  | 55                  | 13              | 13              |           |
+| Output tokens per question | 140                 | 138                 | 109             | 111             | <= 743    |
+| p95 latency                | 2.0 s               | 2.0 s               | 1.9 s           | 1.8 s           | <= 10.8 s |
+
+Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0 throughout.
+
+- Token bar met with room: input 994 -> 902 per question, questions over the limit 55 -> 13. Short labels
+  also shrink the schema and the reply, so output fell too (139 -> 110).
+- Accuracy unchanged within noise (93.5 vs 96 correct of 119 on average; identical runs differ by 6).
+- Coverage dropped the same way in both runs (0.92 -> 0.882), thin against 0.87: 14 answerable questions
+  refused per run vs 9-10, all the model's own refusals.
+- Likely cause, not proven: `TMP_066` and `REG_112` were refused in both grouped runs and neither earlier
+  run, gold passage at rank 1-2 in both. Both have an as-of date before the rule they ask about. With the
+  date in a header, rule 5 ("use the version in force on the as-of date") seems to tip the model into
+  refusing. The dev set's as-of dates don't always constrain the answer that way (`NUM_012` has 2031).
+- Keeping grouping. Next change: reword rule 5 so dates only choose between conflicting versions.

@@ -114,3 +114,13 @@ low), with accuracy and coverage flat (`...-171928Z`, `...-172435Z`, `...-172909
 the contradiction slice drops (questions comparing two versions need two quotes, and neither supports
 the whole answer alone). It held at 7 of 8 on contradiction here, but that's only 8 questions, so I'm
 watching it.
+
+## Other choices worth noting
+
+- **Short passage labels, but keep the document name.** The input token bar was the tightest one (994 per
+  question against 1,005). The cheap fix was replacing long passage ids with `[P1]`..`[P5]`, but those
+  ids were also the only thing telling the model which regulation a passage came from. So I grouped
+  passages under one header per document (title and effective date) instead of dropping that context.
+  Input fell to 902 with accuracy flat. It cost some coverage (0.92 -> 0.882), which I think comes from
+  the date wording in the prompt rather than the grouping itself; testing that next (EXPERIMENT_LOG,
+  2026-11-15).
