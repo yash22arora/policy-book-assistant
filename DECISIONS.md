@@ -6,7 +6,7 @@ picked, and what would make me go back on it. Run ids point to `results/raw/`.
 
 ## 1. Which model writes the answers, and how much it reasons
 
-**Status:** options and plan written 2026-11-14; experiment pending.
+**Status:** decided 2026-11-14 after six graded dev runs.
 
 **What I first thought.** The obvious move was to use the reference model, `gpt-5-mini-2025-08-07`,
 so my numbers line up with theirs. When I went to the OpenAI model pages I found a newer mini,
@@ -41,11 +41,21 @@ Prices are from the official model pages, read 2026-11-14 (also in `prices.py` a
 **What I'll compare:** answer accuracy (overall, temporal, contradiction), verbatim and support
 rates, coverage, output tokens per question, p95 latency, cost per question.
 
-**Result:** _(fill in from `policybook compare` once the runs are in)_
+**Result.** Before the prompt fix: mini-none 0.798 accuracy, mini-low 0.815, nano-none 0.714
+(temporal 0.58, coverage 0.81, below the bar). After the fix (decision 3): mini-none 0.781 and 0.832 on
+two identical runs, mini-low 0.798. Low used ~55% more output tokens (213 vs 139 per question), added a
+second at p95 and refused a bit more (coverage 0.891 vs 0.92).
+(`...-20261114T161437Z`, `...-162912Z`, `...-163949Z`, `...-171928Z`, `...-172435Z`, `...-172909Z`)
 
-**What I picked:** _(pending)_
+**What changed my mind.** I expected low reasoning to win on the careful-reading questions. It didn't. The
+two identical none runs differ by 0.05, so low's edge is inside the noise, while its cost is not.
 
-**What would make me reverse it:** _(pending)_
+**What I picked.** `gpt-5.4-mini-2026-03-17` at reasoning effort none.
+
+**What would make me reverse it.** If low (or another budget model) beats none by more than the
+run-to-run noise on the same prompt across at least two runs each, especially on temporal questions,
+and still fits the output and latency bars. Also if the date-handling work needs real multi-step
+reasoning that none can't do.
 
 ## 2. Where role filtering happens
 
@@ -75,8 +85,32 @@ withheld. If I can't get that signal cleanly with filtering inside the retriever
 everything first and filter right after, while still making sure blocked text never reaches the
 prompt.
 
-## 3. (to be written)
+## 3. How the model quotes its evidence
 
-Likely candidates: how the system decides to refuse (out of corpus vs not permitted), or how it
-picks the version of a rule that was in force on the question's date. At least one of these three
-has to be about something that failed or didn't settle.
+**Status:** decided 2026-11-14. This one started as a failure.
+
+**What I first thought.** Ask for "a short span that supports the answer". Short quotes are easier to
+copy verbatim, and verbatim was the bar I was worried about.
+
+**What went wrong.** Verbatim came out at 1.0, but citation support was 0.52 against a bar of 0.82. When
+I dug into the grader, the support judge only sees the quote, not the passage, and asks whether a reader
+could verify the answer's key facts from that quote alone. My prompt made the model split one answer
+across two or three partial quotes. First citations supported the answer 65% of the time, second ones
+30%, third and later 0%. Even 65 of 132 quotes from the correct passage failed, just for being partial.
+
+**Options.**
+- Keep short quotes and change the answer to match one quote. Answers lose detail.
+- Ask for one self-contained quote: a contiguous span (one or more consecutive sentences) holding every
+  key fact, answer only what the quote says, and add a second citation only if it supports the whole
+  answer on its own.
+- Merge several quotes in code after the model replies. Breaks verbatim, so no.
+
+**Evidence.** One prompt change, nothing else: support went to 0.930 and 0.965 on two runs (0.964 at
+low), with accuracy and coverage flat (`...-171928Z`, `...-172435Z`, `...-172909Z`).
+
+**What I picked.** The self-contained quote.
+
+**What would make me reverse it.** The cost shows up elsewhere: longer quotes push output tokens or
+the contradiction slice drops (questions comparing two versions need two quotes, and neither supports
+the whole answer alone). It held at 7 of 8 on contradiction here, but that's only 8 questions, so I'm
+watching it.
