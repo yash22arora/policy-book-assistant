@@ -50,7 +50,9 @@ second at p95 and refused a bit more (coverage 0.891 vs 0.92).
 **What changed my mind.** I expected low reasoning to win on the careful-reading questions. It didn't. The
 two identical none runs differ by 0.05, so low's edge is inside the noise, while its cost is not.
 
-**What I picked.** `gpt-5.4-mini-2026-03-17` at reasoning effort none.
+**What I picked.** `gpt-5.4-mini-2026-03-17` at reasoning effort none, temperature 0. Temperature 0 came
+later: it doesn't change the level, but it cut the gap between identical runs from 0.059 to 0.016, which
+makes every later comparison easier to trust (EXPERIMENT_LOG, 2026-11-15).
 
 **What would make me reverse it.** If low (or another budget model) beats none by more than the
 run-to-run noise on the same prompt across at least two runs each, especially on temporal questions,

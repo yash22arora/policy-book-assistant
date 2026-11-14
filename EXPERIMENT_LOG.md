@@ -289,8 +289,22 @@ Commit `27e7940`. Runs: `...-rule5-20261114T194342Z`, `...-rule5-repeat-20261114
 - 13 fail in one run only: wording-sensitive grading and the model flipping between answer and refusal.
 - Fixing retrieval and the as-of reading alone would add ~10 correct, ~0.89, over the 0.88 bar.
 
+### Temperature 0 (client setting, one change)
+
+Commit `65c332b`. gpt-5.4-mini accepts `temperature: 0` at reasoning none. Runs: `...-t0-t0-20261114T202114Z`,
+`...-t0-t0-repeat-20261114T202655Z` (the doubled `t0` is cosmetic: the run id already adds it), compared
+with the two rule-5 runs at default temperature.
+
+- Gap between identical runs: accuracy 0.059 -> 0.016 (0.824 / 0.840). Same answer text for 89 of 146
+  questions vs 59. Temporal (0.684) and coverage (0.916) matched exactly across both runs.
+- Not deterministic: 10 of 119 still flip correct/incorrect, 5 of 146 flip answer/refuse. Still two runs
+  per change, but gaps should be smaller now.
+- Level unchanged within noise (accuracy 0.832 vs 0.811 average). Not a quality fix, a measurement fix.
+- Made temperature 0 the default (`LLM_TEMPERATURE=0`).
+
 ### Next
 
-- Read the ~20 wrong or refused answerable questions and sort them; temporal is still the weakest slice.
-- Grade one run twice to split judge noise from model noise.
-- Retrieval ablations (BM25, hybrid, reranker); not-permitted signal on Nov 20.
+- As-of experiment (at temperature 0, two runs): stop presenting the as-of date as the moment the
+  question is asked; use it only when the question itself is about a point in time.
+- Retrieval: BM25 checked on the free retrieval eval against the 6 misses, then hybrid or a reranker.
+- Not-permitted signal (0 of 21 today), brought forward from Nov 20.
