@@ -81,11 +81,39 @@ def test_client_does_not_retry_when_out_of_credit():
     assert calls["n"] == 1
 
 
+def test_client_waits_as_long_as_the_provider_asks(monkeypatch):
+    slept = []
+    monkeypatch.setattr(llm.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(llm.random, "uniform", lambda a, b: 0.0)
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429, json={"error": {"message": "Rate limit reached ... Please try again in 6s."}})
+        return _ok_response()
+
+    c = LLMClient(MODEL, api_key="x", transport=httpx.MockTransport(handler))
+    c.complete([{"role": "user", "content": "hi"}])
+    assert slept == [6.0]
+
+
+def test_rate_limiter_spaces_requests(monkeypatch):
+    clock = {"t": 100.0}
+    slept = []
+    monkeypatch.setattr(llm.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(llm.time, "sleep", lambda s: slept.append(s))
+    lim = llm.RateLimiter(rpm=10)  # one request every 6 s
+    for _ in range(3):
+        lim.wait()
+    assert slept == [6.0, 12.0]
+
+
 # ---------- end to end with fakes: answer-eval -> answers.jsonl -> official grader ----------
 
 
 class FakeLLM:
-    def __init__(self, model, reasoning_effort=None, max_output_tokens=2000):
+    def __init__(self, model, reasoning_effort=None, max_output_tokens=2000, rpm=None):
         self.model = model
 
     def complete(self, messages, response_schema=None):
