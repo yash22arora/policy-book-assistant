@@ -115,6 +115,21 @@ Raw outputs live in `results/raw/` under the run id.
   be about $0.17 before judge calls. p95 latency 2.1 s at concurrency 4. Reasoning effort none really
   does mean zero reasoning tokens.
 
+- `answers-dev-gpt-5.4-mini-2026-03-17-none-tfidfk5-20261114T155517Z`: first full dev run (146 questions).
+  Failed: 107 of 146 questions errored with HTTP 429. The account was still on the lowest tier, with a
+  10 requests-per-minute limit, and the run sent 4 at a time with no pacing. 39 questions got through
+  (29 answered, 10 not_in_corpus); $0.050 spent; 497 s wall time. Not graded: a partial run would give
+  misleading numbers. Kept as a failed run.
+- What was wrong on my side: the client retried with its own short backoff and gave up after 4 tries,
+  even though OpenAI said exactly how long to wait ("try again in 6s"). Fixed: it now waits as long as
+  the provider asks (`retry-after` headers or the message), retries up to 6 times, and can pace request
+  starts across threads with `--rpm` / `LLM_RPM`.
+- Also learned: the grader's judge calls the API one question at a time with only 3 quick retries, so at
+  10 RPM its verdicts would come back as ERROR. Judged grading needs a real rate limit.
+- After the account moved up a tier, checked the actual limits from the API response headers: 5,000
+  requests and 2M tokens per minute for both `gpt-5.4-mini-2026-03-17` and the judge
+  `gpt-4.1-mini-2025-04-14`. Removed the RPM cap and re-ran.
+
 ### Token budget
 
 - Output: 91 tokens per question on average (max 184), far under the 743 bar.
