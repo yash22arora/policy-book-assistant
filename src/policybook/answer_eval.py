@@ -101,7 +101,7 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
                     rpm=args.rpm or None, temperature=args.temperature)
 
     tag = (f"-t{args.temperature:g}" if args.temperature is not None else "") + (f"-{args.tag}" if args.tag else "")
-    run_id = (f"answers-{args.split}-{model}-{args.reasoning}-{args.retriever}k{args.k}{tag}-"
+    run_id = (f"answers-{args.split}-{model}-{args.reasoning}-{args.retriever.replace('+', '-')}k{args.k}{tag}-"
               f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}")
     run_dir = config.RAW_DIR / run_id
     print(f"run {run_id}\n{len(questions)} questions, concurrency {args.concurrency}")

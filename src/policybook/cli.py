@@ -20,6 +20,12 @@ from policybook.data import load_corpus, load_questions, write_jsonl
 from policybook.eval.retrieval_metrics import mean, recall_at_k, reciprocal_rank
 from policybook.retrieval import REGISTRY
 
+# The 6 questions whose gold passage TF-IDF never put in the top 5 (EXPERIMENT_LOG, 2026-11-15 error analysis).
+KNOWN_MISSES = [
+    "indiafinbench_REG_177", "indiafinbench_REG_165", "indiafinbench_REG_167",
+    "indiafinbench_REG_172", "indiafinbench_CON_069", "indiafinbench_NUM_107",
+]
+
 # Question categories worth reporting separately (they come from each question's tags).
 SLICES = [
     "regulatory_interpretation",
@@ -33,6 +39,20 @@ SLICES = [
 def _dedupe(ids: list[str]) -> list[str]:
     seen: set[str] = set()
     return [x for x in ids if not (x in seen or seen.add(x))]
+
+
+def _model_fingerprints(retriever) -> dict:
+    """Which local model weights a retriever used, so a run records them (empty for TF-IDF/BM25)."""
+    found = {}
+    stack = [retriever]
+    while stack:
+        r = stack.pop()
+        for attr in ("embedder", "scorer"):
+            m = getattr(r, attr, None)
+            if m is not None:
+                found[m.model_name] = m.fingerprint()
+        stack += [getattr(r, a) for a in ("base", "bm25", "dense") if getattr(r, a, None) is not None]
+    return found
 
 
 def cmd_retrieval_eval(args: argparse.Namespace) -> int:
@@ -103,9 +123,25 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
             s = summary[name]
             print(f"{name:<26}{s['n']:>5}" + "".join(f"{s[m]:>14.3f}" for m in show))
     print("p_ = passage level, d_ = document level")
+    ms = sorted(r["search_ms"] for r in rows)
+    if ms:
+        print(f"search latency: p50 {ms[len(ms) // 2]:.1f} ms, p95 {ms[min(len(ms) - 1, int(0.95 * len(ms)))]:.1f} ms")
+
+    # ---- watched questions: where does the gold passage land? ----
+    watch = KNOWN_MISSES if args.watch == "misses" else [w for w in args.watch.split(",") if w]
+    if watch:
+        by_id = {r["id"]: r for r in rows}
+        print(f"\nwatched questions (gold passage rank in top {max(ks)}):")
+        for qid in watch:
+            r = by_id.get(qid)
+            if r is None:
+                print(f"  {qid:<28} not an answerable dev question")
+                continue
+            rank = next((h["rank"] for h in r["hits"] if h["passage_id"] in r["gold_passages"]), None)
+            print(f"  {qid:<28} {'rank ' + str(rank) if rank else 'not found'}")
 
     # ---- save the raw run (every run, good or bad, is evidence) ----
-    run_id = f"retrieval-{args.retriever}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    run_id = f"retrieval-{args.retriever.replace('+', '-')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     raw_path = config.RAW_DIR / f"{run_id}.jsonl"
     write_jsonl(raw_path, rows)
     summary_path = config.RAW_DIR / f"{run_id}.summary.json"
@@ -119,6 +155,7 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
                 "split": "dev",
                 "corpus_dir": str(config.corpus_dir()),
                 "build_seconds": round(build_s, 3),
+                "models": _model_fingerprints(retriever),
                 "summary": summary,
             },
             indent=2,
@@ -135,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("retrieval-eval", help="score a retriever on the dev set (free, no API)")
     p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
     p.add_argument("--k", default="1,3,5,10,20", help="comma-separated cut-offs")
+    p.add_argument("--watch", default="", help='comma-separated question ids, or "misses" for the 6 known TF-IDF misses')
     p.set_defaults(func=cmd_retrieval_eval)
 
     from policybook.answer_eval import add_commands

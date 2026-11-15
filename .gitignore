@@ -14,3 +14,6 @@ vendor/
 # Local scratch
 .DS_Store
 scratch/
+
+# Cached passage embeddings (rebuilt automatically)
+.cache/

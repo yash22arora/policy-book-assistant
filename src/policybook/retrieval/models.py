@@ -1,0 +1,102 @@
+"""Local embedding and reranker models (fastembed, ONNX on CPU: no API cost, no GPU, no gateway).
+
+Plumbing only: load a model, turn text into vectors or relevance scores, cache passage vectors on disk.
+How those vectors and scores are used to rank passages is the retrievers' job (dense.py, rerank.py).
+
+Models download once from Hugging Face into fastembed's cache on first use (needs internet).
+For the submission each model must be pinned: `fingerprint()` hashes the downloaded model files, so a
+run can record exactly which weights it used.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Protocol, Sequence
+
+import numpy as np
+
+from policybook import config
+
+DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB, strong for its size
+DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB
+CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
+
+
+class EmbedBackend(Protocol):
+    def embed(self, texts: Sequence[str]): ...
+    def query_embed(self, text: str): ...
+
+
+class RerankBackend(Protocol):
+    def rerank(self, query: str, documents: Sequence[str]): ...
+
+
+def _model_dir_fingerprint(model) -> str | None:
+    """sha256 over the model's files, or None if we can't find them (e.g. a test fake)."""
+    path = getattr(getattr(model, "model", None), "_model_dir", None) or getattr(model, "_model_dir", None)
+    if not path or not Path(path).exists():
+        return None
+    h = hashlib.sha256()
+    for f in sorted(Path(path).rglob("*")):
+        if f.is_file():
+            h.update(f.relative_to(path).as_posix().encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()[:16]
+
+
+class Embedder:
+    """Text -> L2-normalised vectors. Passage vectors are cached on disk per (model, texts)."""
+
+    def __init__(self, model_name: str = DEFAULT_EMBED_MODEL, backend: EmbedBackend | None = None,
+                 cache_dir: Path | None = CACHE_DIR) -> None:
+        self.model_name = model_name
+        if backend is None:
+            from fastembed import TextEmbedding  # imported lazily: heavy, and tests use fakes
+
+            backend = TextEmbedding(model_name)
+        self.backend = backend
+        self.cache_dir = cache_dir
+
+    @staticmethod
+    def _normalise(m: np.ndarray) -> np.ndarray:
+        m = np.asarray(m, dtype=np.float32)
+        norms = np.linalg.norm(m, axis=-1, keepdims=True)
+        return m / np.where(norms == 0, 1, norms)
+
+    def encode_passages(self, texts: Sequence[str]) -> np.ndarray:
+        """Shape (len(texts), dim). Reused from disk when the model and the exact texts match."""
+        key = hashlib.sha256(("\n\x00".join(texts) + self.model_name).encode()).hexdigest()[:16]
+        path = self.cache_dir / f"{self.model_name.replace('/', '__')}-{key}.npy" if self.cache_dir else None
+        if path and path.exists():
+            return np.load(path)
+        vecs = self._normalise(np.array(list(self.backend.embed(list(texts)))))
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(path, vecs)
+        return vecs
+
+    def encode_query(self, text: str) -> np.ndarray:
+        """Shape (dim,). Uses the model's query form (bge adds its query instruction)."""
+        return self._normalise(np.array(list(self.backend.query_embed(text)))[0])
+
+    def fingerprint(self) -> str | None:
+        return _model_dir_fingerprint(self.backend)
+
+
+class CrossEncoder:
+    """(query, passage) pairs -> relevance scores. Higher means more relevant; not a probability."""
+
+    def __init__(self, model_name: str = DEFAULT_RERANK_MODEL, backend: RerankBackend | None = None) -> None:
+        self.model_name = model_name
+        if backend is None:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+            backend = TextCrossEncoder(model_name)
+        self.backend = backend
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        return [float(s) for s in self.backend.rerank(query, list(texts))]
+
+    def fingerprint(self) -> str | None:
+        return _model_dir_fingerprint(self.backend)
