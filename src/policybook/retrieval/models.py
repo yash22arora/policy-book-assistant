@@ -12,6 +12,7 @@ run can record exactly which weights it used.
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from typing import Protocol, Sequence
 
@@ -20,7 +21,7 @@ import numpy as np
 from policybook import config
 
 DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB, strong for its size
-DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB
+DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB; override with RERANK_MODEL
 CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
 MODELS_DIR = config.REPO_ROOT / ".cache" / "models"
 
@@ -89,7 +90,8 @@ class Embedder:
 class CrossEncoder:
     """(query, passage) pairs -> relevance scores. Higher means more relevant; not a probability."""
 
-    def __init__(self, model_name: str = DEFAULT_RERANK_MODEL, backend: RerankBackend | None = None) -> None:
+    def __init__(self, model_name: str | None = None, backend: RerankBackend | None = None) -> None:
+        model_name = model_name or os.environ.get("RERANK_MODEL") or DEFAULT_RERANK_MODEL
         self.model_name = model_name
         if backend is None:
             from fastembed.rerank.cross_encoder import TextCrossEncoder
