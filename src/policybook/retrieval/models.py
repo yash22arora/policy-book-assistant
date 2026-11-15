@@ -3,7 +3,8 @@
 Plumbing only: load a model, turn text into vectors or relevance scores, cache passage vectors on disk.
 How those vectors and scores are used to rank passages is the retrievers' job (dense.py, rerank.py).
 
-Models download once from Hugging Face into fastembed's cache on first use (needs internet).
+Models download once from Hugging Face into `.cache/models` in the repo on first use (needs internet).
+Kept in the repo (gitignored) rather than fastembed's temp-folder default, which the OS can clear.
 For the submission each model must be pinned: `fingerprint()` hashes the downloaded model files, so a
 run can record exactly which weights it used.
 """
@@ -21,6 +22,7 @@ from policybook import config
 DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB, strong for its size
 DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB
 CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
+MODELS_DIR = config.REPO_ROOT / ".cache" / "models"
 
 
 class EmbedBackend(Protocol):
@@ -54,7 +56,7 @@ class Embedder:
         if backend is None:
             from fastembed import TextEmbedding  # imported lazily: heavy, and tests use fakes
 
-            backend = TextEmbedding(model_name)
+            backend = TextEmbedding(model_name, cache_dir=str(MODELS_DIR))
         self.backend = backend
         self.cache_dir = cache_dir
 
@@ -92,7 +94,7 @@ class CrossEncoder:
         if backend is None:
             from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-            backend = TextCrossEncoder(model_name)
+            backend = TextCrossEncoder(model_name, cache_dir=str(MODELS_DIR))
         self.backend = backend
 
     def score(self, query: str, texts: Sequence[str]) -> list[float]:
