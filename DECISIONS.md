@@ -22,18 +22,18 @@ questions are about reading regulations carefully.
   with p95 latency under 10.8 s. Reasoning tokens are billed as output. High reasoning would spend
   the output budget on thinking and push latency up, which is the opposite of what the bar rewards.
 - `gpt-4.1-mini` is cheap but it's also the grader's judge. Grading a model with itself invites
-  self-preference bias, and a reviewer would be right to discount those numbers. It also retires
+  **self-preference bias**, and a reviewer would be right to discount those numbers. It also retires
   on 14 Jan 2027.
 - `gpt-6-luna` is cheaper still, but it isn't named mini or nano and only has an alias, while the
   rules ask for an exact dated snapshot. I'd ask Deployment.inc before using it.
 
 **Options I'm testing** (same TF-IDF top-5 retrieval, same prompt, all 146 dev questions):
 
-| Option | Price in / out per 1M | Why it's in |
-| --- | --- | --- |
-| `gpt-5.4-mini-2026-03-17`, reasoning none | $0.75 / $4.50 | No thinking tokens, so output should be close to just the answer |
-| `gpt-5.4-mini-2026-03-17`, reasoning low | same | Does a little thinking buy accuracy, and at what token cost? |
-| `gpt-5.4-nano-2026-03-17`, reasoning none | $0.20 / $1.25 | Cheap floor. If it's close, the mini isn't earning its price |
+| Option                                    | Price in / out per 1M | Why it's in                                                      |
+| ----------------------------------------- | --------------------- | ---------------------------------------------------------------- |
+| `gpt-5.4-mini-2026-03-17`, reasoning none | $0.75 / $4.50         | No thinking tokens, so output should be close to just the answer |
+| `gpt-5.4-mini-2026-03-17`, reasoning low  | same                  | Does a little thinking buy accuracy, and at what token cost?     |
+| `gpt-5.4-nano-2026-03-17`, reasoning none | $0.20 / $1.25         | Cheap floor. If it's close, the mini isn't earning its price     |
 
 Prices are from the official model pages, read 2026-11-14 (also in `prices.py` and each run's
 `run.json`).
@@ -75,6 +75,7 @@ temporal), and the gold answers mostly ignore it ("introduced 4 July 2023" with 
 like a default value, and my prompt made the model treat it as a hard constraint.
 
 **Options.**
+
 - Drop the date from the prompt. Simplest, but the hidden set may have real point-in-time questions, and
   then the model has nothing to go on.
 - Keep it, but change what it's for: call it the question date, use it only when the question asks what
@@ -109,6 +110,7 @@ across two or three partial quotes. First citations supported the answer 65% of 
 30%, third and later 0%. Even 65 of 132 quotes from the correct passage failed, just for being partial.
 
 **Options.**
+
 - Keep short quotes and change the answer to match one quote. Answers lose detail.
 - Ask for one self-contained quote: a contiguous span (one or more consecutive sentences) holding every
   key fact, answer only what the quote says, and add a second citation only if it supports the whole
@@ -133,6 +135,7 @@ watching it.
 requester can't see. It felt cleaner to keep the retriever "pure".
 
 **Options.**
+
 - Filter after retrieval. Simple, but a public user whose top 5 includes two legal passages only
   gets three back, and one forgotten check means a leak.
 - Filter inside the retriever: skip passages the requester can't see and keep going until there
