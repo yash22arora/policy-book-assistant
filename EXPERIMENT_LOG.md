@@ -410,8 +410,79 @@ Order: hybrid, then reranker, then a bigger local embedder (`bge-base-en-v1.5`, 
 only if semantic misses remain, and OpenAI embeddings only after that and only if the rules allow it.
 One change at a time so each number has one cause.
 
+## 2026-11-16
+
+### Hybrid: BM25 + dense with reciprocal rank fusion (retrieval only, free eval)
+
+`reciprocal_rank_fusion` and `HybridRetriever.search` written by me: take the top 50 from each side
+(both already role-filtered), score each passage as the sum of 1 / (60 + rank), break ties by id.
+Review caught two bugs in my first version, both from using `k` for two things: the RRF constant (60)
+was also cutting the fused list, and `search` never cut to the `k` the caller asked for, so every search
+returned ~60 hits. Recall@k was still scored right (it only looks at the first k ranks), but in the answer
+pipeline k = 5 would have sent 60 passages to the model. Renamed the constant to `rrf_k`; the final edit
+restoring the `k` argument was made by the coding agent at my request, which also added two tests that
+would have caught this (`test_hybrid_returns_at_most_k_hits`, `test_rrf_does_not_truncate`).
+
+Runs: `retrieval-hybrid-20261115T191922Z` (buggy, ~60 hits per question, kept for the record) and
+`retrieval-hybrid-20261115T195441Z` (fixed). Recall is identical between them; MRR 0.7144 -> 0.7137 (the extra hits had been counted).
+
+|                    | BM25      | Dense | Hybrid |
+| ------------------ | --------- | ----- | ------ |
+| Recall@1           | **0.655** | 0.538 | 0.597  |
+| Recall@3           | **0.824** | 0.723 | 0.798  |
+| Recall@5           | **0.916** | 0.832 | 0.874  |
+| Recall@10          | **0.975** | 0.874 | 0.908  |
+| Recall@20          | **0.992** | 0.924 | 0.975  |
+| MRR                | **0.760** | 0.649 | 0.714  |
+| Search p50         | 0.8 ms    | 18 ms | 20 ms  |
+
+| Known miss | BM25 | Dense | Hybrid |
+| ---------- | ---- | ----- | ------ |
+| `CON_069`  | 2    | 1     | 1      |
+| `REG_165`  | 5    | 3     | 4      |
+| `REG_172`  | 7    | 6     | 5      |
+| `REG_177`  | 9    | 2     | 5      |
+| `REG_167`  | 18   | 12    | 14     |
+| `NUM_107`  | -    | -     | -      |
+
+Negative result: hybrid is worse than BM25 alone on every metric. At top 5 it gains 4 questions
+(`REG_112`, `REG_172`, `REG_177`, `REG_180`) and loses 9 that BM25 had:
+
+| Question       | BM25 rank | Dense rank | Hybrid rank |
+| -------------- | --------- | ---------- | ----------- |
+| `REG_065`      | 1         | -          | 23          |
+| `NUM_039`      | 1         | -          | 6           |
+| `NUM_124`      | 1         | 17         | 7           |
+| `REG_082`      | 3         | -          | 25          |
+| `CON_030`      | 3         | -          | 19          |
+| `NUM_033`      | 3         | -          | 17          |
+| `REG_098`      | 5         | -          | 15          |
+| `REG_169`      | 5         | 20         | 11          |
+| `internal-004` | 5         | -          | 19          |
+
+(`-` = not in dense's top 20.)
+
+- Why: RRF rewards agreement over confidence. BM25's #1, missing from dense's list, scores 1/61 = 0.016;
+  a passage both rank ~10th scores 2/70 = 0.029 and beats it. That's fine when both retrievers are about
+  equally good. Here dense is much weaker, so it mostly drags BM25's confident hits down.
+- It even hurts recall@20 (0.992 -> 0.975: `REG_065` and `REG_082` fall out entirely), so hybrid's top 20
+  is a worse candidate pool for the reranker than BM25's.
+- Not tuning RRF weights or `rrf_k` to rescue it. With 119 dev questions I'd be fitting the dev set by
+  hand, and "why 0.7?" has no good answer.
+- Not worth a paid answer run. Keeping the code: `hybrid+rerank` is still one of the reranker variants to
+  measure.
+
+### Local models moved into the repo
+
+- Embedding and reranker models now download into `.cache/models` (gitignored) instead of fastembed's
+  temp folder, which macOS can clear. Change made by the coding agent at my request; it also lets the
+  agent run the free retrieval evals from its sandbox. Same weights: the model fingerprint is unchanged
+  (`65fa9b555f6efb7f`), and the agent's rerun matched my run exactly.
+
 ### Next
 
-- Hybrid (BM25 + dense with reciprocal rank fusion, step 3), then a cross-encoder reranker (step 4).
-  Both on the free eval first; only the best one or two go to a paid answer run (two runs each).
+- Reranker (step 4): a cross-encoder re-scores the top 20 candidates. Compare `bm25+rerank` against
+  `hybrid+rerank` on the free eval, plus a pool of BM25 top 20 and dense top ~10 combined (keeps
+  everything BM25 found, adds dense's semantic catches, and lets the cross-encoder do the ordering).
+  Watch latency against the 10.8 s p95 bar. Only the best variant gets paid answer runs (two).
 - Not-permitted signal (0 of 21 today), brought forward from Nov 20.
