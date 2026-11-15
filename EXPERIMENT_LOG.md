@@ -353,9 +353,65 @@ distinct query term counted once, stop words kept. Run: `retrieval-bm25-20261115
   Not tuned yet; worth trying only if hybrid leaves keyword misses.
 - Search is cheap: p50 0.8 ms per query.
 
+### Dense (retrieval only, free eval)
+
+`DenseRetriever.scores` written by me (cosine similarity over the cached passage vectors); the embedding
+model plumbing was already in the scaffold. Local model `BAAI/bge-small-en-v1.5`, no API calls.
+Run: `retrieval-dense-20261115T172323Z`.
+
+|                    | TF-IDF | BM25   | Dense |
+| ------------------ | ------ | ------ | ----- |
+| Recall@1           | 0.647  | 0.655  | 0.538 |
+| Recall@5           | 0.924  | 0.916  | 0.832 |
+| Recall@20          | 0.992  | 0.992  | 0.924 |
+| MRR                | 0.753  | 0.760  | 0.649 |
+| Document-level MRR | 0.979  | 0.990  | 0.951 |
+| Search p50         | ~1 ms  | 0.8 ms | 18 ms |
+
+| Known miss | TF-IDF | BM25 | Dense |
+| ---------- | ------ | ---- | ----- |
+| `CON_069`  | 7      | 2    | 1     |
+| `REG_165`  | 8      | 5    | 3     |
+| `REG_172`  | 11     | 7    | 6     |
+| `REG_177`  | 11     | 9    | 2     |
+| `REG_167`  | 20     | 18   | 12    |
+| `NUM_107`  | -      | -    | -     |
+
+(`-` = not in the top 20.)
+
+- Worse overall (10 fewer questions in the top 5 than BM25). This corpus is full of exact strings
+  ("Regulation 19(2)", "w.e.f.", amounts) and keyword matching is good at those.
+- Better on exactly the questions that are worded differently from their passage: 4 of the 6 misses
+  land in its top 6.
+- `NUM_107` still missing. Dense gets the right document (its whole top 8 is from the IA Regulations),
+  but can't pick the one-line "preserved for a minimum period of five years" out of many similar short
+  sections. That's an ordering problem for the reranker, not a vocabulary problem.
+- Ceiling for hybrid: top 5 has the gold passage for 109 questions with BM25, 99 with dense, 112 with
+  either. So even perfect fusion adds at most ~3 questions at k = 5. Still worth building since the
+  reranker sits on top of it, but the bigger gap is ordering: BM25's top 20 already has the gold
+  passage 99% of the time.
+- First build took 99 s to embed the corpus; vectors are cached on disk now.
+
+### Better tokenizer or embedding model? Not yet
+
+Asked myself this before hybrid. The data says the problem is ordering, not matching:
+
+- **Tokenizer:** BM25's top 20 has the gold passage for 118 of 119 questions, so a smarter tokenizer
+  (keeping "19(2)" or "w.e.f." intact) might move a question or two at most. OpenAI's tokenizer is the
+  wrong tool: it splits words into subword pieces for billing, which hurts keyword matching.
+- **Embedding model:** the one swap with real upside (BM25 misses 10 questions at top 5), but the
+  reranker attacks the same misses more directly by reading question and passage together.
+- **OpenAI embeddings:** a few cents for the corpus, but an extra network call per question, a dependency
+  on the reviewer's gateway supporting `/embeddings`, unclear whether those tokens count against the
+  token bar, runtime embedding for the update pack, and no dated snapshot. Too much risk before a free
+  local model has been ruled out.
+
+Order: hybrid, then reranker, then a bigger local embedder (`bge-base-en-v1.5`, one-line swap, free eval)
+only if semantic misses remain, and OpenAI embeddings only after that and only if the rules allow it.
+One change at a time so each number has one cause.
+
 ### Next
 
-- Dense retrieval (local embedding model, step 2) on the free eval: does it find `NUM_107`?
-- Hybrid (BM25 + dense with reciprocal rank fusion, step 3), then a cross-encoder reranker (step 4) for
-  the sibling-section misses. Only the best one or two go to a paid answer run (two runs each).
+- Hybrid (BM25 + dense with reciprocal rank fusion, step 3), then a cross-encoder reranker (step 4).
+  Both on the free eval first; only the best one or two go to a paid answer run (two runs each).
 - Not-permitted signal (0 of 21 today), brought forward from Nov 20.

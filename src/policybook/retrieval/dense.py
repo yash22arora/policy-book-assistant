@@ -1,4 +1,4 @@
-"""Dense (embedding) retriever.  >>> YOURS TO WRITE (step 2): `scores` <<<
+"""Dense (embedding) retriever.
 
 Why: keyword search can't connect "destroyed" with "preserved for a minimum period" (`NUM_107`).
 An embedding model maps text to vectors where similar meanings sit close together.
@@ -10,7 +10,7 @@ Hints:
 - `self.passage_vectors` has shape (n_passages, dim); `self.embedder.encode_query(q)` has shape (dim,).
 - One matrix-vector product gives every passage's similarity at once. No loop needed.
 
-Done when `uv run pytest tests/test_dense_hybrid_rerank.py -k dense` passes, then:
+Done when `uv run pytest tests/test_dense_hybrid_rerank.py -k "embedder or cosine or dense_respects"` passes, then:
   uv run policybook retrieval-eval --retriever dense --watch misses
 """
 
@@ -32,11 +32,13 @@ class DenseRetriever(Retriever):
     def __init__(self, corpus: Corpus, embedder: Embedder | None = None) -> None:
         super().__init__(corpus)
         self.embedder = embedder or Embedder()
-        self.passage_vectors = self.embedder.encode_passages([p.text for p in corpus.passages])
+        self.passage_vectors = self.embedder.encode_passages(
+            [p.text for p in corpus.passages])
 
     def scores(self, query: str) -> np.ndarray:
         """Cosine similarity of every passage to the query (index i = corpus.passages[i])."""
-        raise NotImplementedError("DenseRetriever.scores")
+        query_vector = self.embedder.encode_query(query)
+        return self.passage_vectors @ self.embedder.encode_query(query)
 
     def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
         return self.top_k(self.scores(query), k, role)
