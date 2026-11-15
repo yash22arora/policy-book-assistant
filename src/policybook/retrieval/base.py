@@ -8,7 +8,7 @@ from datetime import date
 import numpy as np
 
 from policybook.data import Corpus
-from policybook.schemas import Hit
+from policybook.schemas import Hit, can_see
 
 
 class Retriever(ABC):
@@ -27,12 +27,31 @@ class Retriever(ABC):
         """
 
     def top_k(self, scores: np.ndarray, k: int, role: str) -> list[Hit]:
-        """>>> YOURS TO WRITE (step 0) <<<
-
+        """
         Shared by every score-based retriever: `scores[i]` is the score of `self.corpus.passages[i]`.
         Return the k best passages the requester may see, best first, as Hits with rank 1..k.
 
         This is the loop you already wrote in TfidfRetriever.search. Move it here, then make
         TfidfRetriever.search call `self.top_k(scores, k, role)` so the role rule lives in one place.
         """
-        raise NotImplementedError("Retriever.top_k — move your TF-IDF role-filter loop here")
+        if k <= 0:
+            return []
+
+        ranked_indices = np.argsort(-scores, kind='stable')  # descending order
+
+        # loop over ranked indices, if can_see is true, add to hits till we have k hits
+        hits = []
+        for idx in ranked_indices:
+            passage = self.corpus.passages[idx]
+            doc_meta = self.corpus.doc_of(passage.passage_id)
+            if can_see(role, doc_meta.role):
+                hits.append(Hit(
+                    passage_id=passage.passage_id,
+                    doc_id=passage.doc_id,
+                    score=float(scores[idx]),
+                    rank=len(hits) + 1
+                ))
+            if len(hits) >= k:
+                break
+
+        return hits

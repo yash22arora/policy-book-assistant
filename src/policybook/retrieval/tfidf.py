@@ -24,7 +24,7 @@ from datetime import date
 
 from policybook.data import Corpus
 from policybook.retrieval.base import Retriever
-from policybook.schemas import Hit, can_see
+from policybook.schemas import Hit
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -43,22 +43,5 @@ class TfidfRetriever(Retriever):
         query_vector = self.vectorizer.transform([query])
         scores = cosine_similarity(
             query_vector, self.passage_vectors).flatten()
-        ranked_indices = scores.argsort()[::-1]  # descending order
 
-        # loop over ranked indices, if can_see is true, add to hits till we have k hits
-
-        hits = []
-        for idx in ranked_indices:
-            passage = self.corpus.passages[idx]
-            doc_meta = self.corpus.doc_of(passage.passage_id)
-            if can_see(role, doc_meta.role):
-                hits.append(Hit(
-                    passage_id=passage.passage_id,
-                    doc_id=passage.doc_id,
-                    score=float(scores[idx]),
-                    rank=len(hits) + 1
-                ))
-            if len(hits) >= k:
-                break
-
-        return hits
+        return self.top_k(scores, k, role)
