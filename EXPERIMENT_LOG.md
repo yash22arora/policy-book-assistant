@@ -479,10 +479,70 @@ Negative result: hybrid is worse than BM25 alone on every metric. At top 5 it ga
   agent run the free retrieval evals from its sandbox. Same weights: the model fingerprint is unchanged
   (`65fa9b555f6efb7f`), and the agent's rerun matched my run exactly.
 
+### Reranker: MiniLM cross-encoder over the top 20 (retrieval only, free eval)
+
+`RerankRetriever.search` written by me: take the base retriever's top 20 (already role-filtered), score
+each (question, passage) pair with the cross-encoder, sort, keep k. Ties keep the base order, so runs
+are repeatable. Model `Xenova/ms-marco-MiniLM-L-6-v2` (~80 MB, local). Runs: `retrieval-bm25-rerank-20261115T202452Z`
+(mine), `retrieval-tfidf-rerank-20261115T202930Z` and `retrieval-hybrid-rerank-20261115T202824Z` (run by
+the coding agent).
+
+|                  | TF-IDF    | BM25      | BM25 + rerank | TF-IDF + rerank | Hybrid + rerank |
+| ---------------- | --------- | --------- | ------------- | --------------- | --------------- |
+| Recall@1         | 0.647     | **0.655** | 0.613         | 0.613           | 0.613           |
+| Recall@3         | **0.840** | 0.824     | 0.832         | 0.832           | 0.832           |
+| Recall@5         | **0.924** | 0.916     | 0.891         | 0.891           | 0.874           |
+| Recall@10        | 0.966     | **0.975** | 0.950         | 0.950           | 0.924           |
+| MRR              | 0.753     | **0.760** | 0.729         | 0.732           | 0.725           |
+| Search p50 / p95 | ~1 ms     | ~1 ms     | 423 / 636 ms  | 501 / 805 ms    | 522 / 773 ms    |
+
+Recall@20 equals the base retriever's by construction (it only reorders the same 20).
+
+| Known miss | BM25 | BM25 + rerank |
+| ---------- | ---- | ------------- |
+| `CON_069`  | 2    | 1             |
+| `REG_165`  | 5    | 1             |
+| `REG_172`  | 7    | 2             |
+| `REG_177`  | 9    | 1             |
+| `REG_167`  | 18   | 10            |
+| `NUM_107`  | -    | -             |
+
+Second negative result. Worse than plain TF-IDF or BM25 at top 5 in every combination.
+
+- Good at the misses worded differently from their passage: 4 of 6 now at rank 1 or 2.
+- Bad at "which passage has the specific number or rule". Against BM25 at top 5 it gains 5 questions
+  (`NUM_010` 9->4, `REG_112` 9->1, `REG_172` 7->2, `REG_177` 9->1, `REG_180` 6->3) and loses 8 (`NUM_033`
+  3->9, `NUM_040` 5->18, `NUM_080` 1->7, `REG_082` 3->7, `REG_098` 5->12, `REG_169` 5->11, `REG_186` 4->7,
+  `internal-004` 5->20). Examples: `NUM_080` asks for "the first two auction weeks" and it puts Week 4 on
+  top; `NUM_033` prefers the definition of an independent director (more shared words) over the passage
+  with the actual 2% / fifty-lakh cap. It's a small model trained on web search queries: it judges "about
+  the same topic", not "contains the answer".
+- Checked against the best answer runs (question date, t0, TF-IDF top 5): all 8 lost questions are
+  currently answered correctly (8/8 and 7/8), while only 3 of the 5 gained are currently wrong. Best case
+  +3, up to 8 correct answers at risk. Net loss, so no paid run.
+- Latency is fine at concurrency 1 (~0.5 s), but it's CPU work, so it will grow at concurrency 12. Matters
+  more for a bigger model.
+- Pipeline stays on TF-IDF top 5: best recall@5 of everything tried so far (0.924), and every answer run
+  so far used it.
+
+### Plumbing
+
+- Reranker model is now picked with `RERANK_MODEL` in `.env` (default stays MiniLM-L-6); the run summary
+  already records which model and weights were used. Optional `HF_TOKEN` in `.env` for model downloads.
+  Both added by the coding agent at my request, documented in `.env.example`.
+
 ### Next
 
-- Reranker (step 4): a cross-encoder re-scores the top 20 candidates. Compare `bm25+rerank` against
-  `hybrid+rerank` on the free eval, plus a pool of BM25 top 20 and dense top ~10 combined (keeps
-  everything BM25 found, adds dense's semantic catches, and lets the cross-encoder do the ordering).
-  Watch latency against the 10.8 s p95 bar. Only the best variant gets paid answer runs (two).
-- Not-permitted signal (0 of 21 today), brought forward from Nov 20.
+- Swap the reranker model before considering anything paid, on the free eval only:
+  - `BAAI/bge-reranker-v2-m3` first. fastembed supports it directly (2.27 GB, plus an int8 version at
+    0.57 GB that should be faster). Larger and trained on far more than web search, so it's the fair test
+    of whether a cross-encoder can tell sibling sections apart here.
+  - `Qwen3-Reranker-0.6B` only if m3 shows promise but falls short. It's not in fastembed: it scores with
+    an LLM's yes/no output, so it needs transformers + torch (a heavy install for the reviewer) and will
+    be the slowest on CPU.
+  - Paid rerank APIs (Cohere, Voyage) only after both, with the same caveats as embedding APIs (network
+    call per question, gateway, token bar, no dated snapshot).
+  - To adopt any of them it has to beat TF-IDF's recall@5 (0.924), not just BM25's, without losing the
+    questions that are currently answered right, and keep latency reasonable at concurrency 12.
+- If none does, stop retrieval work and move to the not-permitted signal (0 of 21, a hard fail on its
+  bar). That is the bigger and surer gain.

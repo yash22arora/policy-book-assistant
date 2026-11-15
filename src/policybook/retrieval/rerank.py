@@ -1,4 +1,4 @@
-"""Reranking wrapper: any retriever finds candidates, a cross-encoder reorders them.  >>> YOURS (step 4) <<<
+"""Reranking wrapper: any retriever finds candidates, a cross-encoder reorders them.
 
 Why: all 9 TF-IDF misses had the right document but the wrong section on top. A cross-encoder reads
 the query and each passage together, so it can tell sibling sections apart where similarity can't.
@@ -35,4 +35,21 @@ class RerankRetriever(Retriever):
         self.name = f"{base.name}+rerank"
 
     def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        raise NotImplementedError("RerankRetriever.search")
+        # Get candidate hits from the base retriever
+        candidate_hits = self.base.search(query, self.candidates, role, as_of)
+
+        # Score the candidates using the cross-encoder
+        candidate_texts = [
+            self.corpus.by_id[hit.passage_id].text for hit in candidate_hits]
+        scores = self.scorer.score(query, candidate_texts)
+
+        # Sort candidates by score (high first) and keep top k
+        sorted_indices = sorted(range(len(scores)), key=lambda i: -scores[i])
+        top_hits = [candidate_hits[i] for i in sorted_indices[:k]]
+
+        # Update ranks and scores
+        for rank, hit in enumerate(top_hits, start=1):
+            hit.rank = rank
+            hit.score = float(scores[sorted_indices[rank - 1]])
+
+        return top_hits
