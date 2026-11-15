@@ -165,3 +165,10 @@ prompt.
   Input fell to 902 with accuracy flat. It cost some coverage (0.92 -> 0.882), which turned out to be the date wording in the prompt,
   not the grouping: once rule 5 said to use the as-of date only to choose between versions, coverage
   came back to 0.924 / 0.908 over two runs (EXPERIMENT_LOG, 2026-11-15).
+- **Local retrieval models, no embedding API (for now).** Embeddings and the reranker run locally
+  (`bge-small-en-v1.5`, MiniLM cross-encoder). OpenAI embeddings would cost cents, but they add a network
+  call per question, depend on the reviewer's gateway supporting `/embeddings`, may count against the
+  token bar, need re-embedding for the update pack at runtime, and have no dated snapshot. Retrieval
+  failures so far are about ordering sibling sections, not vocabulary, so a reranker is the more direct
+  fix. I'd revisit if a bigger local embedder (`bge-base`) still leaves semantic misses after reranking
+  (EXPERIMENT_LOG, 2026-11-15).
