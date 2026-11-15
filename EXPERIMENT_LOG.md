@@ -317,7 +317,45 @@ duration counts. Same prompt size (3,806 vs 3,817 chars). Runs at temperature 0:
 - 18 answerable questions still fail; temporal still furthest from its bar (4 left: `TMP_034`, `TMP_040`,
   `TMP_064`, `TMP_049`). Biggest bucket is still the 6 retrieval misses. Decision 2 in DECISIONS.md.
 
+### BM25 (retrieval only, free eval)
+
+Commit adding `retrieval/bm25.py`. Retrieval scaffold (local embedding and reranker model plumbing,
+`retrieval-eval --watch`, search latency) and the BM25 scorer written by the coding agent at my request;
+tokenizer and the shared `top_k` helper (moved out of TF-IDF) written by me. k1 = 1.5, b = 0.75, each
+distinct query term counted once, stop words kept. Run: `retrieval-bm25-20261115T155523Z`.
+
+|                    | TF-IDF (Nov 13) | BM25  | Diff                 |
+| ------------------ | --------------- | ----- | -------------------- |
+| Recall@1           | 0.647           | 0.655 | +0.008 (1 question)  |
+| Recall@3           | 0.840           | 0.824 | -0.016 (2 questions) |
+| Recall@5           | 0.924           | 0.916 | -0.008 (1 question)  |
+| Recall@10          | 0.966           | 0.975 | +0.009 (1 question)  |
+| Recall@20          | 0.992           | 0.992 | 0                    |
+| MRR                | 0.753           | 0.760 | +0.007               |
+| Document-level MRR | 0.979           | 0.990 | +0.011               |
+
+| Known miss | TF-IDF rank   | BM25 rank     |
+| ---------- | ------------- | ------------- |
+| `CON_069`  | 7             | 2             |
+| `REG_165`  | 8             | 5             |
+| `REG_172`  | 11            | 7             |
+| `REG_177`  | 11            | 9             |
+| `REG_167`  | 20            | 18            |
+| `NUM_107`  | not in top 20 | not in top 20 |
+
+- Minimal difference: every change is one or two questions either way, and recall@5 (what actually
+  reaches the model) is one question lower. BM25 is not better than TF-IDF on this corpus overall.
+- It does lift the known misses: 2 of 6 move into the top 5 (`CON_069`, `REG_165`) and the rest move up a
+  few places, which fits the saturation and length-normalisation story from Nov 13. `NUM_107`
+  ("destroyed" vs "preserved") is still missing, as expected for any keyword method.
+- Not worth a paid answer run on its own. Its value is as the keyword half of a hybrid retriever.
+- Tokenizer is simple (`\w+`, lowercased): splits "16(a)" into "16" + "a" and "w.e.f." into three tokens.
+  Not tuned yet; worth trying only if hybrid leaves keyword misses.
+- Search is cheap: p50 0.8 ms per query.
+
 ### Next
 
-- Retrieval: BM25 checked on the free retrieval eval against the 6 misses, then hybrid or a reranker.
+- Dense retrieval (local embedding model, step 2) on the free eval: does it find `NUM_107`?
+- Hybrid (BM25 + dense with reciprocal rank fusion, step 3), then a cross-encoder reranker (step 4) for
+  the sibling-section misses. Only the best one or two go to a paid answer run (two runs each).
 - Not-permitted signal (0 of 21 today), brought forward from Nov 20.
