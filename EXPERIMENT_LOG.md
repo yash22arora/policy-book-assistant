@@ -661,16 +661,88 @@ Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0, not-permit
 - `EMBED_MODEL` in `.env` picks the dense embedding model (default bge-small), like `RERANK_MODEL`.
   Added by the coding agent at my request.
 
+### Bigger embedders, and a bug in how queries were embedded (retrieval, free eval)
+
+Idea: only the smallest embedder had been tried. An embedder only encodes the question at query time
+(passage vectors are cached), so a bigger one costs milliseconds, not seconds. If dense got close to BM25,
+RRF hybrid might finally pay off. I ran bge-base, snowflake-arctic-embed-m and mxbai-embed-large.
+
+Snowflake came out terrible (dense recall@5 0.655), which looked wrong for a model that strong. It was a
+bug: snowflake and mxbai expect a fixed instruction in front of every search query ("Represent this
+sentence for searching relevant passages: "), and fastembed doesn't add it. Our code comment claimed it
+did. The coding agent added it per model and reran the affected runs. For bge v1.5 the instruction is
+optional and it was a wash here (bge-small slightly worse with it, bge-base's hybrid slightly better), so
+bge stays without it.
+
+| Embedder (size)          | Dense recall@5 | Hybrid recall@5 | Hybrid MRR | Search p50 | Runs (dense / hybrid)  |
+| ------------------------ | -------------- | --------------- | ---------- | ---------- | ---------------------- |
+| bge-small (33M)          | 0.832          | 0.874           | 0.714      | ~18 ms     | Nov 15 runs            |
+| bge-base (110M)          | 0.840          | 0.899           | 0.723      | ~60 ms     | `132919Z` / `132938Z`  |
+| snowflake-m, no prefix   | 0.655          | 0.824           | 0.656      | ~70 ms     | `134002Z` / `134018Z`  |
+| **snowflake-m, prefix**  | **0.882**      | 0.908           | **0.752**  | ~70 ms     | `134345Z` / `134400Z`  |
+| mxbai-large (335M)       | 0.866          | 0.916           | 0.747      | 190-250 ms | `140230Z` / `143837Z`  |
+| BM25 / TF-IDF            |                | 0.916 / 0.924   | 0.760 / 0.753 | ~1 ms   |                        |
+
+Also run with the instruction, kept for the record: bge-small (`134412Z` / `134416Z`: 0.815 / 0.866) and
+bge-base (`134317Z` / `134329Z`: 0.840 / 0.916). Current code no longer adds it for bge.
+
+- Bigger helped, but not enough. Hybrid tops out around 0.91 at top 5 and never beats plain TF-IDF.
+- `NUM_107` never shows up in any embedder's top 20, so the "destroyed vs preserved" idea was wrong:
+  meaning-based search doesn't find it either. Skipped bge-large and Qwen3 since mxbai didn't move it.
+- Lesson: read the model card before judging a model. The snowflake number was a bug of mine, not the model.
+
+### bge-reranker-base (retrieval, free eval)
+
+Run (mine): `retrieval-bm25-rerank-20261116T145340Z`, 10 candidates. Recall@5 0.924, MRR 0.772, search
+p50 1.5 s / p95 2.5 s alone. Same top 5 as TF-IDF in effect: gains the 4 reworded misses, loses 4 that are
+currently right (`REG_082`, `REG_098`, `REG_168`, `internal-004`). And nearly as slow as m3: half the
+parameters but not quantized, so the int8 m3 runs about as fast. No.
+
+### m3, properly repeated (paid)
+
+The earlier "repeat" had run MiniLM by mistake, so I ran m3 again with the settings pinned in `.env`:
+`...-bm25-rerankk5-t0-m3c10-r2-20261116T145728Z`, concurrency 12, graded with the judge.
+
+|                       | m3 run 1  | m3 run 2  | TF-IDF (x2)   | Bar       |
+| --------------------- | --------- | --------- | ------------- | --------- |
+| Answer accuracy       | 0.882     | 0.882     | 0.849 / 0.849 | >= 0.88   |
+| Temporal (19)         | 0.895     | 0.895     | 0.789 / 0.789 | >= 0.88   |
+| Contradiction (8)     | 1.000     | 1.000     | 0.875 / 0.875 | >= 0.88   |
+| Coverage              | 0.975     | 0.975     | 0.950 / 0.941 | >= 0.87   |
+| Quote supports answer | 0.952     | 0.921     | 0.908 / 0.974 | >= 0.82   |
+| p95 latency (conc. 12)| 82 s      | 127 s     | 1.8 s (conc. 4) | <= 10.8 s |
+
+- Same accuracy twice, only 4 questions flipping (2 each way: `NUM_108`, `NUM_119` / `NUM_074`, `REG_134`).
+  The quality gain is real: m3 is the only change so far that clears the accuracy, temporal and
+  contradiction bars together.
+- Latency got worse (127 s), but my Mac was also running Notion, Chrome, VS Code and Claude desktop.
+
+### Queueing the reranker (paid, latency only)
+
+Twelve m3 calls in flight were fighting over the same CPU cores, each one trying to use all of them. The
+coding agent added a lock so only one rerank runs at a time (12 questions queue instead), plus an optional
+`RERANK_THREADS` cap and a test that two reranks never overlap. Ran once more with every other app closed:
+`...-m3c10-serial-20261116T155456Z` (not graded; accuracy is already settled).
+
+- p95 82 s / 127 s -> **25.6 s** (p50 22.9 s, max 26.6 s), whole run 276 s for 146 questions.
+- That's the floor on this machine: m3 needs ~1.9 s of CPU per question, so with 12 in flight each
+  question waits behind ~11 others. The lock removed the fighting, not the work.
+- Still 2.4x over the 10.8 s bar. m3 would need a machine roughly 2.5x faster than an M1 Air, and the
+  review box is "a plain Linux box with no GPU" of unknown size.
+
+### Where retrieval lands
+
+- Rerankers: the fast ones (MiniLM, jina turbo) aren't accurate enough; the accurate one (m3) is too slow
+  on CPU at concurrency 12. Embedders and hybrid plateau around 0.91.
+- **Keeping TF-IDF top 5.** m3 goes into DECISIONS.md as the change that won on quality and lost on
+  latency. If Deployment.inc says the review box is much bigger than my laptop, it comes back.
+- Two days of retrieval work and the pipeline didn't change. Still worth it: I know why TF-IDF stays, what
+  the best alternative buys (+4 questions), and what it costs.
+
 ### Next
 
-- Bigger embedders, since only the smallest (bge-small, 33M) was tried. A bi-encoder only encodes the
-  question at query time (passage vectors are cached), so even a large one should cost tens of ms, unlike a
-  cross-encoder running 10 pairs. Run dense and hybrid for each: `BAAI/bge-base-en-v1.5`,
-  `snowflake/snowflake-arctic-embed-m`, then `BAAI/bge-large-en-v1.5` / `mixedbread-ai/mxbai-embed-large-v1`,
-  then `Qwen/Qwen3-Embedding-0.6B-Q`. Looking for dense close to BM25 so RRF hybrid finally helps, and for
-  `NUM_107`.
-- One last mid-size reranker, `BAAI/bge-reranker-base`, run on its own (not alongside the embedder runs,
-  so latency isn't skewed).
-- Cap ONNX threads for whatever ships; concurrency-12 answer runs for the winner.
-- If nothing passes: ship TF-IDF and write m3 up as quality won, latency lost.
-- Not-permitted signal (0 of 21) after that.
+- Ask Deployment.inc about the review box (cores, RAM, whether model weights can be downloaded at build
+  time) and whether the 10.8 s reference was measured on it.
+- Not-permitted signal: 0 of 21 against a 0.87 bar, a hard fail. Biggest gain left.
+- Then the remaining accuracy gap without retrieval: 13 of the 18 wrong answers aren't retrieval misses.
+
