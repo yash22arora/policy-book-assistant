@@ -156,6 +156,42 @@ withheld. If I can't get that signal cleanly with filtering inside the retriever
 everything first and filter right after, while still making sure blocked text never reaches the
 prompt.
 
+## 5. Whether to rerank retrieved passages
+
+**Status:** decided 2026-11-16. This one failed on latency, and it's the one I'd most like to reverse.
+
+**What I first thought.** Retrieval was the biggest bucket of wrong answers (6 of 18), and all of them had
+the right document but the wrong section ranked first. That's the textbook case for a cross-encoder
+reranker, which reads the question and each passage together.
+
+**Options.**
+
+- Keep TF-IDF top 5 (recall@5 0.924).
+- BM25, dense embeddings, or BM25 + dense with rank fusion: cheap, but none beat TF-IDF. Hybrid topped
+  out around 0.91 even with bigger embedders, because rank fusion rewards agreement and the dense side
+  kept dragging good keyword hits down.
+- Rerank the top 10-20 with a cross-encoder. Tried four: MiniLM-L-6 (0.891) and jina turbo (0.916) are
+  fast but no better; bge-reranker-base (0.924) is no better and slow; bge-reranker-v2-m3 int8 is clearly
+  better (0.950 with 10 candidates, 0.966 with 20).
+- A hosted reranker. Ruled out by the rules: review runs on a CPU-only Linux box whose network only
+  reaches the metered model gateway.
+
+**The constraint that mattered.** p95 latency of 10.8 s with 12 questions in flight, on a CPU.
+
+**Evidence.** m3 with 10 candidates scored 0.882 accuracy on two answer runs (TF-IDF: 0.849 twice), with
+temporal 0.895 and contradiction 1.0, so it clears three bars TF-IDF misses. But at concurrency 12 its
+p95 was 82 s, and still 25.6 s after queueing reranks so they stop fighting over cores, on an idle M1 Air.
+It costs ~1.9 s of CPU per question; with 12 in flight that's ~22 s of waiting no matter how it's
+scheduled. Runs: `...-m3c10-20261116T083339Z`, `...-m3c10-r2-20261116T145728Z`,
+`...-m3c10-serial-20261116T155456Z`.
+
+**What I picked.** TF-IDF top 5, no reranker. Accuracy stays at 0.849, below the 0.88 bar, so the gap
+has to close some other way.
+
+**What would make me reverse it.** A review box with several times my laptop's CPU, a reranker that keeps
+m3's quality at a third of its cost (none found yet), or a rule change that lets a hosted reranker
+through the gateway.
+
 ## Other choices worth noting
 
 - **Short passage labels, but keep the document name.** The input token bar was the tightest one (994 per
@@ -165,10 +201,7 @@ prompt.
   Input fell to 902 with accuracy flat. It cost some coverage (0.92 -> 0.882), which turned out to be the date wording in the prompt,
   not the grouping: once rule 5 said to use the as-of date only to choose between versions, coverage
   came back to 0.924 / 0.908 over two runs (EXPERIMENT_LOG, 2026-11-15).
-- **Local retrieval models, no embedding API (for now).** Embeddings and the reranker run locally
-  (`bge-small-en-v1.5`, MiniLM cross-encoder). OpenAI embeddings would cost cents, but they add a network
-  call per question, depend on the reviewer's gateway supporting `/embeddings`, may count against the
-  token bar, need re-embedding for the update pack at runtime, and have no dated snapshot. Retrieval
-  failures so far are about ordering sibling sections, not vocabulary, so a reranker is the more direct
-  fix. I'd revisit if a bigger local embedder (`bge-base`) still leaves semantic misses after reranking
-  (EXPERIMENT_LOG, 2026-11-15).
+- **Local retrieval models only.** Hosted embedding and rerank APIs are out: review runs on a CPU-only box
+  whose network only reaches the metered model gateway. I tried four local embedders (bge-small, bge-base,
+  snowflake-arctic-embed-m, mxbai-embed-large) and four local rerankers; see decision 5 for where that
+  ended (EXPERIMENT_LOG, 2026-11-15 and 2026-11-16).
