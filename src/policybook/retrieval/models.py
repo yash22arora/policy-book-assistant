@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 from pathlib import Path
 from typing import Protocol, Sequence
 
@@ -23,6 +24,14 @@ from policybook import config
 DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB; override with EMBED_MODEL
 DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB; override with RERANK_MODEL
 CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
+# Query instructions the model card requires for short query -> passage retrieval. Matched by substring.
+# bge v1.5 is left out on purpose: its card says the instruction is optional, and on the dev set it was a
+# wash (bge-small slightly worse with it, bge-base slightly better in hybrid).
+_RETRIEVAL_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+QUERY_PREFIXES = {
+    "snowflake-arctic-embed": _RETRIEVAL_INSTRUCTION,
+    "mxbai-embed-large-v1": _RETRIEVAL_INSTRUCTION,
+}
 MODELS_DIR = config.REPO_ROOT / ".cache" / "models"
 
 
@@ -81,8 +90,13 @@ class Embedder:
         return vecs
 
     def encode_query(self, text: str) -> np.ndarray:
-        """Shape (dim,). Uses the model's query form (bge adds its query instruction)."""
-        return self._normalise(np.array(list(self.backend.query_embed(text)))[0])
+        """Shape (dim,). Adds the model's query instruction where its model card asks for one.
+
+        fastembed's query_embed adds nothing for these models, so it has to happen here. Passages get
+        no prefix, so the passage cache is unaffected.
+        """
+        prefix = next((p for name, p in QUERY_PREFIXES.items() if name in self.model_name), "")
+        return self._normalise(np.array(list(self.backend.query_embed(prefix + text)))[0])
 
     def fingerprint(self) -> str | None:
         return _model_dir_fingerprint(self.backend)
@@ -94,14 +108,20 @@ class CrossEncoder:
     def __init__(self, model_name: str | None = None, backend: RerankBackend | None = None) -> None:
         model_name = model_name or os.environ.get("RERANK_MODEL") or DEFAULT_RERANK_MODEL
         self.model_name = model_name
+        # Threads ONNX may use per call (RERANK_THREADS; empty = onnxruntime's default, all cores).
+        self.threads = int(os.environ["RERANK_THREADS"]) if os.environ.get("RERANK_THREADS") else None
         if backend is None:
             from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-            backend = TextCrossEncoder(model_name, cache_dir=str(MODELS_DIR))
+            backend = TextCrossEncoder(model_name, cache_dir=str(MODELS_DIR), threads=self.threads)
         self.backend = backend
+        # One scoring call at a time. Each call already uses every core it's given, so concurrent calls
+        # only fight over the same cores (measured: 12 in flight was far slower than 12 queued).
+        self._lock = threading.Lock()
 
     def score(self, query: str, texts: Sequence[str]) -> list[float]:
-        return [float(s) for s in self.backend.rerank(query, list(texts))]
+        with self._lock:
+            return [float(s) for s in self.backend.rerank(query, list(texts))]
 
     def fingerprint(self) -> str | None:
         return _model_dir_fingerprint(self.backend)

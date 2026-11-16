@@ -132,3 +132,32 @@ def test_real_cross_encoder_prefers_the_answering_passage():
                  ["Records shall be preserved for a minimum period of five years.",
                   "The board may grant a certificate of registration."])
     assert s[0] > s[1]
+
+
+def test_cross_encoder_scores_one_call_at_a_time():
+    import threading
+    import time
+
+    from policybook.retrieval.models import CrossEncoder
+
+    state = {"now": 0, "max": 0}
+    guard = threading.Lock()
+
+    class SlowBackend:
+        def rerank(self, query, documents):
+            with guard:
+                state["now"] += 1
+                state["max"] = max(state["max"], state["now"])
+            time.sleep(0.01)
+            with guard:
+                state["now"] -= 1
+            return [0.0] * len(documents)
+
+    ce = CrossEncoder("fake", backend=SlowBackend())
+    threads = [threading.Thread(target=ce.score, args=("q", ["a", "b"])) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert state["max"] == 1
+
