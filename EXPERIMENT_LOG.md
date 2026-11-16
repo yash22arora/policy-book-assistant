@@ -739,10 +739,71 @@ coding agent added a lock so only one rerank runs at a time (12 questions queue 
 - Two days of retrieval work and the pipeline didn't change. Still worth it: I know why TF-IDF stays, what
   the best alternative buys (+4 questions), and what it costs.
 
+## 2026-11-17
+
+### Not-permitted refusals (retrieval signal, one change)
+
+The problem: a public user asking about a legal-only rule has to hear "you're not permitted to see this",
+not "there's no such rule". We were at 0 of 21, because the model only ever sees passages the requester
+may read, so "withheld" and "missing" look the same to it.
+
+The signal: score every passage before the role filter and look at where the blocked ones land. On dev
+(TF-IDF), the single best passage in the whole corpus is blocked for 19 of the 21 not-permitted
+questions, and for 0 of the 65 answerable public/ops questions. So the rule is as simple as it gets:
+**if the best match is one you can't see, refuse as not permitted**, before the model is called. No
+threshold to tune.
+
+Leak safety was the design constraint. `search_with_access()` scores once and returns the visible hits
+plus three numbers (best visible score, best blocked score, rank of the best blocked passage). No blocked
+id, title or text leaves retrieval, so none can reach the prompt, the answer or the trace. A test checks
+exactly that.
+
+Written by me: `check_access`, `is_not_permitted`, and `TfidfRetriever.scores`. Scaffold by the coding
+agent: the `AccessCheck` shape, `search_with_access`, the pipeline wiring (refuse without calling the
+model), a free `access-eval` command and the tests. My first `check_access` had two bugs the tests caught:
+the visible score was never set when something was blocked (a `for/else` that never reached `else`), and
+the rank was computed among blocked passages only instead of among all of them.
+
+Free check (`access-tfidf-20261116T185052Z`): **19/21 caught (0.905), 0 false alarms** on 119 answerable
+and 6 out-of-corpus questions. Same as the reference pipeline's 0.9048, so they likely use the same idea.
+
+The two misses:
+
+- `NUM_136`: the question says "draft letter of offer", which also appears in an unrelated public passage,
+  so that passage edges out the legal one (0.341 vs 0.309). The model then reads it, finds no fee rule,
+  and says "not in corpus". A second rule ("model refused and a blocked passage was in the top 3 ->
+  not permitted") would catch it, but would also relabel two answerable questions the model wrongly
+  refuses (`TMP_064`, `REG_165`) as "not permitted", which tells the user something is hidden from them
+  when it isn't. +1 question for a new kind of wrong answer. Skipped.
+- `TMP_013`: an ops user asks which regulations set up the mutual-fund framework. The gold passage is
+  legal-only, but plenty of ops passages say "SEBI (Mutual Funds) Regulations, 1996", and the model
+  answers exactly that from them in both runs. A correct answer from documents the user may see; the
+  dataset only expects a refusal because its chosen evidence sits in a legal document. Leaving it.
+
+Answer runs at concurrency 12: `...-tfidfk5-t0-access-20261116T185648Z`, `...-access-repeat-20261116T185713Z`.
+
+|                           | Before (question date, x2) | Access run 1 | Access run 2 | Bar       |
+| ------------------------- | -------------------------- | ------------ | ------------ | --------- |
+| Not-permitted             | 0.000 / 0.000              | **0.905**    | **0.905**    | >= 0.87   |
+| Answer accuracy           | 0.849 / 0.849              | 0.866        | 0.832        | >= 0.88   |
+| Temporal (19)             | 0.789 / 0.789              | 0.895        | 0.737        | >= 0.88   |
+| Contradiction (8)         | 0.875 / 0.875              | 0.875        | 0.875        | >= 0.88   |
+| Coverage                  | 0.950 / 0.941              | 0.958        | 0.933        | >= 0.87   |
+| Quote supports answer     | 0.908 / 0.974              | 0.942        | 0.931        | >= 0.82   |
+| Input tokens per question | 937                        | 818          | 818          | <= 1,005  |
+| p95 latency               | 1.8 s (concurrency 4)      | **2.3 s**    | **1.9 s**    | <= 10.8 s |
+
+Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0 in both.
+
+- Not-permitted fixed: 19/21 in both runs, as the free check predicted. Those 19 skip the model, so
+  average input tokens drop from 937 to 818.
+- Accuracy unchanged on average (0.849): answerable questions take the same path as before. The run-to-run
+  gap (103 vs 99 correct) is mostly the old date problem: run 2 refused `TMP_064`, `TMP_066`, `TMP_077`
+  again. 97 of 146 answers were identical text despite temperature 0.
+- First concurrency-12 latency for the pipeline that ships: p95 ~2 s, a fifth of the bar.
+
 ### Next
 
-- Ask Deployment.inc about the review box (cores, RAM, whether model weights can be downloaded at build
-  time) and whether the 10.8 s reference was measured on it.
-- Not-permitted signal: 0 of 21 against a 0.87 bar, a hard fail. Biggest gain left.
-- Then the remaining accuracy gap without retrieval: 13 of the 18 wrong answers aren't retrieval misses.
+- Everything passes except accuracy (~4 questions short of 0.88), temporal (unstable around its bar) and
+  contradiction (7 of 8, one short). Error breakdown of the wrong answers, retrieval left as is.
 
