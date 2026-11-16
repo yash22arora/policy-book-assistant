@@ -80,6 +80,12 @@ def _stats(values: list[float]) -> dict:
             "p95": _pct(values, 0.95), "max": max(values)}
 
 
+def _retrieval_models(retriever) -> dict:
+    from policybook.cli import _model_fingerprints  # imported here: cli imports this module
+
+    return _model_fingerprints(retriever)
+
+
 def cmd_answer_eval(args: argparse.Namespace) -> int:
     config.load_dotenv()
     model = args.model
@@ -144,7 +150,9 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
         "settings": {"model": model, "reasoning_effort": args.reasoning, "retriever": args.retriever,
                      "k": args.k, "max_output_tokens": args.max_output_tokens,
                      "concurrency": args.concurrency, "rpm": args.rpm,
-                     "temperature": args.temperature, "tag": args.tag},
+                     "temperature": args.temperature, "tag": args.tag,
+                     "retrieval_models": _retrieval_models(retriever),
+                     "rerank_candidates": getattr(retriever, "candidates", None)},
         "price": {"model": model, "input_per_m": p.input_per_m, "output_per_m": p.output_per_m,
                   "source": p.source, "retrieved": p.retrieved},
         "served_models": sorted({t["served_model"] for t in ok}),
