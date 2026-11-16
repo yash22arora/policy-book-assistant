@@ -20,7 +20,7 @@ import numpy as np
 
 from policybook import config
 
-DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB, strong for its size
+DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB; override with EMBED_MODEL
 DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB; override with RERANK_MODEL
 CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
 MODELS_DIR = config.REPO_ROOT / ".cache" / "models"
@@ -51,8 +51,9 @@ def _model_dir_fingerprint(model) -> str | None:
 class Embedder:
     """Text -> L2-normalised vectors. Passage vectors are cached on disk per (model, texts)."""
 
-    def __init__(self, model_name: str = DEFAULT_EMBED_MODEL, backend: EmbedBackend | None = None,
+    def __init__(self, model_name: str | None = None, backend: EmbedBackend | None = None,
                  cache_dir: Path | None = CACHE_DIR) -> None:
+        model_name = model_name or os.environ.get("EMBED_MODEL") or DEFAULT_EMBED_MODEL
         self.model_name = model_name
         if backend is None:
             from fastembed import TextEmbedding  # imported lazily: heavy, and tests use fakes
