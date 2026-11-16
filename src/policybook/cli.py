@@ -13,6 +13,7 @@ import json
 import sys
 import time
 from collections import defaultdict
+from dataclasses import asdict
 from datetime import datetime, timezone
 
 from policybook import config
@@ -166,6 +167,56 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_access_eval(args: argparse.Namespace) -> int:
+    """Free check of the not-permitted decision on every dev question: no model calls."""
+    from policybook.access import is_not_permitted
+
+    corpus = load_corpus()
+    questions = load_questions(config.dev_questions_path())
+    retriever = REGISTRY[args.retriever](corpus)
+    if not retriever.has_scores():
+        print(f"{args.retriever} has no per-passage scores; use tfidf, bm25 or dense", file=sys.stderr)
+        return 2
+
+    rows = []
+    try:
+        for q in questions:
+            _, check = retriever.search_with_access(q.question, k=1, role=q.role, as_of=q.as_of)
+            rows.append({"id": q.id, "role": q.role, "expected": q.expected_status,
+                         "refuse": is_not_permitted(check), **asdict(check)})
+    except NotImplementedError as e:
+        print(f"\nNot implemented yet: {e}", file=sys.stderr)
+        return 2
+
+    def count(expected: str) -> tuple[int, int]:
+        group = [r for r in rows if r["expected"] == expected]
+        return sum(r["refuse"] for r in group), len(group)
+
+    caught, n_blocked = count("not_permitted")
+    print(f"\nretriever={args.retriever}  questions={len(rows)}")
+    print(f"not_permitted caught      {caught}/{n_blocked}  rate {caught / max(n_blocked, 1):.3f}  (bar >= 0.87)")
+    for expected in ("answered", "not_in_corpus"):
+        fa, n = count(expected)
+        print(f"false alarms on {expected:<13} {fa}/{n}")
+    print("\nmissed not_permitted:")
+    for r in rows:
+        if r["expected"] == "not_permitted" and not r["refuse"]:
+            print(f"  {r['id']:<28} {r['role']:<7} visible {r['best_visible_score']:.3f}  "
+                  f"blocked {r['best_blocked_score']:.3f}  blocked rank {r['best_blocked_rank']}")
+    print("false alarms:")
+    for r in rows:
+        if r["expected"] != "not_permitted" and r["refuse"]:
+            print(f"  {r['id']:<28} {r['role']:<7} expected {r['expected']}  visible {r['best_visible_score']:.3f}  "
+                  f"blocked {r['best_blocked_score']:.3f}")
+
+    run_id = f"access-{args.retriever.replace('+', '-')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    config.RAW_DIR.mkdir(parents=True, exist_ok=True)
+    raw_path = config.RAW_DIR / f"{run_id}.jsonl"
+    write_jsonl(raw_path, rows)
+    print(f"\nsaved {raw_path.relative_to(config.REPO_ROOT)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="policybook")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -175,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--k", default="1,3,5,10,20", help="comma-separated cut-offs")
     p.add_argument("--watch", default="", help='comma-separated question ids, or "misses" for the 6 known TF-IDF misses')
     p.set_defaults(func=cmd_retrieval_eval)
+
+    p = sub.add_parser("access-eval", help="score the not-permitted decision on the dev set (free, no API)")
+    p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
+    p.set_defaults(func=cmd_access_eval)
 
     from policybook.answer_eval import add_commands
 

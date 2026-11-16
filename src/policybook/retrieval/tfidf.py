@@ -39,9 +39,10 @@ class TfidfRetriever(Retriever):
         self.passage_vectors = self.vectorizer.fit_transform(
             [p.text for p in corpus.passages])
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
+    def scores(self, query):
         query_vector = self.vectorizer.transform([query])
-        scores = cosine_similarity(
-            query_vector, self.passage_vectors).flatten()
+        return cosine_similarity(query_vector, self.passage_vectors).flatten()
 
+    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
+        scores = self.scores(query)
         return self.top_k(scores, k, role)

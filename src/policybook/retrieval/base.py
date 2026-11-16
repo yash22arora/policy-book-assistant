@@ -7,6 +7,7 @@ from datetime import date
 
 import numpy as np
 
+from policybook.access import AccessCheck, check_access
 from policybook.data import Corpus
 from policybook.schemas import Hit, can_see
 
@@ -25,6 +26,26 @@ class Retriever(ABC):
         Whether filtering happens here, after retrieval, or both is a design decision:
         record it in DECISIONS.md.
         """
+
+    def scores(self, query: str) -> np.ndarray:
+        """Score of every passage for `query`, index i = corpus.passages[i], with NO role filter.
+
+        Score-based retrievers (TF-IDF, BM25, dense) implement this. Composite ones (hybrid, rerank) don't,
+        so they can't produce an access check.
+        """
+        raise NotImplementedError(f"{self.name} has no per-passage scores")
+
+    def has_scores(self) -> bool:
+        return type(self).scores is not Retriever.scores
+
+    def search_with_access(self, query: str, k: int, role: str,
+                           as_of: date | None = None) -> tuple[list[Hit], AccessCheck]:
+        """Visible hits for the prompt, plus what retrieval saw beyond the requester's role.
+
+        One scoring pass feeds both, so the access check judges exactly what the hits came from.
+        """
+        scores = self.scores(query)
+        return self.top_k(scores, k, role), check_access(scores, self.corpus, role)
 
     def top_k(self, scores: np.ndarray, k: int, role: str) -> list[Hit]:
         """

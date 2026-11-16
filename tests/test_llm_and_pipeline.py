@@ -166,7 +166,7 @@ def test_answer_eval_and_grade_end_to_end(monkeypatch, tmp_path, corpus, capsys)
     answers = [json.loads(l) for l in (run_dir / "answers.jsonl").read_text().splitlines()]
     run = json.loads((run_dir / "run.json").read_text())
     assert len(answers) == 6 and run["errors"] == 0
-    assert run["tokens"]["input_per_q"]["mean"] == 900
+    assert run["tokens"]["input_per_q"]["max"] == 900  # role-blocked questions skip the model (0 tokens)
     assert run["settings"]["reasoning_effort"] == "none"
 
     assert cli.main(["grade", "--run", run_dir.name]) == 0

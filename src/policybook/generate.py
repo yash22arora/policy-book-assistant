@@ -142,6 +142,11 @@ def _refuse(question: Question, status: str = "not_in_corpus", answer: str = "",
     )
 
 
+def refuse_not_permitted(question: Question) -> Prediction:
+    """Decided before the model is called, from retrieval alone. Names no document and quotes nothing."""
+    return _refuse(question, "not_permitted", note="access: best match is above the requester's role")
+
+
 def _clean_label(label: str) -> str:
     """Accept small variations: "[P1]", "p1", "P01", "Passage 1", "1" -> "P1"."""
     t = re.sub(r"[\[\]\s]|passage", "", label, flags=re.IGNORECASE).upper()

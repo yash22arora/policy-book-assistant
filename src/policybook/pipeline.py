@@ -7,10 +7,11 @@ explained later, which is what the reviewer's technical conversation asks for.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
 from policybook import generate
+from policybook.access import is_not_permitted
 from policybook.data import Corpus
 from policybook.llm import LLMClient, LLMError
 from policybook.retrieval.base import Retriever
@@ -42,16 +43,31 @@ def answer_one(
     """Return (answer_row, trace_row). answer_row is exactly what the grader reads."""
     gen = gen or Generator.default()
     t0 = time.perf_counter()
-    hits = retriever.search(question.question, k=k, role=question.role, as_of=question.as_of)
+    if retriever.has_scores():
+        hits, access = retriever.search_with_access(question.question, k=k, role=question.role,
+                                                    as_of=question.as_of)
+    else:  # composite retrievers (hybrid, rerank) have no per-passage scores, so no access check
+        hits, access = retriever.search(question.question, k=k, role=question.role, as_of=question.as_of), None
     passages = [corpus.by_id[h.passage_id] for h in hits]
 
     trace: dict[str, Any] = {
         "id": question.id,
         "role": question.role,
         "as_of": str(question.as_of) if question.as_of else None,
-        "hits": [h.model_dump() for h in hits],
+        "hits": [h.model_dump() for h in hits],  # visible passages only
+        "access": asdict(access) if access else None,  # numbers only, never blocked ids or text
         "error": None,
     }
+
+    if access is not None and is_not_permitted(access):
+        # Refuse without calling the model: nothing to send it, and no tokens or latency spent.
+        pred = generate.refuse_not_permitted(question)
+        pred.cost_usd = 0.0
+        pred.latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        trace.update({"served_model": None, "input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0,
+                      "cost_usd": 0.0, "llm_latency_ms": 0.0, "latency_ms": pred.latency_ms, "attempts": 0,
+                      "finish_reason": None, "raw_reply": None, "skipped_llm": "not_permitted"})
+        return pred.model_dump(mode="json"), trace
     try:
         built = gen.build_messages(question, passages, corpus)
         # build_messages returns (messages, label_map); a plain message list means labels = passage ids.
