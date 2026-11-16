@@ -638,13 +638,39 @@ Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0, not-permit
 - So the reranker has to run locally on CPU, and the reviewer's box (cores unknown) is the target, not my
   M1 Air. The laptop is a fair proxy, not the bottleneck.
 
+### Jina reranker turbo (retrieval, free eval)
+
+`RERANK_MODEL=jinaai/jina-reranker-v1-turbo-en`, 10 candidates, BM25 base. Run (mine):
+`retrieval-bm25-rerank-20261116T130926Z`.
+
+- Fast enough (search p50 0.25 s, p95 0.44 s alone) but no better than BM25 alone: recall@1 0.571,
+  recall@3 0.857, recall@5 0.916, MRR 0.717.
+- Fixes `REG_177`, `CON_069`, `REG_172` (rank 1), `REG_165` only to 5; `REG_167` and `NUM_107` not found.
+- Fails the recall@5 >= ~0.95 bar. Small rerankers so far (MiniLM, jina turbo) are fast but not good
+  enough; m3 is good but too slow.
+
+### Free-credit options (Deployment.inc's FREE_CREDITS.md)
+
+- Modal GPU, Voyage embeddings and rerankers, free LLM tiers: none reachable at review time (CPU-only box,
+  egress only to the gateway). Modal could only speed up my own experiments.
+- Observability (Langfuse etc.) and vector databases: not needed; traces are already files and the corpus
+  fits in memory.
+
+### Plumbing
+
+- `EMBED_MODEL` in `.env` picks the dense embedding model (default bge-small), like `RERANK_MODEL`.
+  Added by the coding agent at my request.
+
 ### Next
 
-- Faster local rerankers on the free eval, 10 candidates, BM25 base: `jinaai/jina-reranker-v1-turbo-en`,
-  `BAAI/bge-reranker-base`, then `Xenova/ms-marco-MiniLM-L-12-v2`. Pass: recall@5 >= ~0.95 and search p50
-  <= ~0.6 s alone.
-- Cap ONNX threads so concurrent reranks don't fight over cores, for whichever model wins.
-- Winner gets two answer runs at concurrency 12.
-- If none passes: ship TF-IDF (0.849) and write m3 up as the decision that won on quality and failed on
-  latency. Possibly ask Deployment.inc how many cores the review box has.
+- Bigger embedders, since only the smallest (bge-small, 33M) was tried. A bi-encoder only encodes the
+  question at query time (passage vectors are cached), so even a large one should cost tens of ms, unlike a
+  cross-encoder running 10 pairs. Run dense and hybrid for each: `BAAI/bge-base-en-v1.5`,
+  `snowflake/snowflake-arctic-embed-m`, then `BAAI/bge-large-en-v1.5` / `mixedbread-ai/mxbai-embed-large-v1`,
+  then `Qwen/Qwen3-Embedding-0.6B-Q`. Looking for dense close to BM25 so RRF hybrid finally helps, and for
+  `NUM_107`.
+- One last mid-size reranker, `BAAI/bge-reranker-base`, run on its own (not alongside the embedder runs,
+  so latency isn't skewed).
+- Cap ONNX threads for whatever ships; concurrency-12 answer runs for the winner.
+- If nothing passes: ship TF-IDF and write m3 up as quality won, latency lost.
 - Not-permitted signal (0 of 21) after that.
