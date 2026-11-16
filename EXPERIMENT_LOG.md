@@ -531,18 +531,66 @@ Second negative result. Worse than plain TF-IDF or BM25 at top 5 in every combin
   already records which model and weights were used. Optional `HF_TOKEN` in `.env` for model downloads.
   Both added by the coding agent at my request, documented in `.env.example`.
 
+### Reranker swap: bge-reranker-v2-m3 int8 (retrieval only, free eval)
+
+Same reranker code, model switched with `RERANK_MODEL=BAAI/bge-reranker-v2-m3-int8` (0.57 GB, local).
+Both runs are mine: `retrieval-tfidf-rerank-20261115T210429Z`, `retrieval-bm25-rerank-20261116T062930Z`.
+The cross-run comparison against the answer runs was done by the coding agent.
+
+|                  | TF-IDF    | TF-IDF + MiniLM | TF-IDF + m3  | BM25 + m3    |
+| ---------------- | --------- | --------------- | ------------ | ------------ |
+| Recall@1         | 0.647     | 0.613           | 0.698        | **0.723**    |
+| Recall@3         | 0.840     | 0.832           | **0.933**    | **0.933**    |
+| Recall@5         | 0.924     | 0.891           | **0.966**    | **0.966**    |
+| Recall@10        | 0.966     | 0.950           | **0.975**    | **0.975**    |
+| MRR              | 0.753     | 0.732           | 0.816        | **0.826**    |
+| Search p50 / p95 | ~1 ms     | 0.5 / 0.8 s     | 4.2 / 6.4 s  | 4.6 / 7.0 s  |
+
+| Known miss | TF-IDF | TF-IDF + m3 | BM25 + m3 |
+| ---------- | ------ | ----------- | --------- |
+| `CON_069`  | 7      | 1           | 1         |
+| `REG_165`  | 8      | 1           | 1         |
+| `REG_172`  | 11     | 1           | 1         |
+| `REG_177`  | 11     | 1           | 1         |
+| `REG_167`  | 20     | 2           | 1         |
+| `NUM_107`  | -      | -           | -         |
+
+First retrieval change that clearly beats TF-IDF.
+
+- Recall@5 0.924 -> 0.966 (+5 questions). Recall@3 (0.933) is already above TF-IDF's recall@5.
+- Against TF-IDF at top 5, both versions gain the same 7 and lose the same 2. Gained: `CON_069`,
+  `REG_165`, `REG_167`, `REG_172`, `REG_177` (all wrong in both question-date answer runs) plus `REG_007`,
+  `REG_086` (already right). Lost: `REG_169` (3 -> 8/9) and `internal-004` (5 -> 17/19), both currently
+  right. Best case about +5 correct answers, which would put accuracy around the 0.88 bar.
+- TF-IDF vs BM25 as the base: identical top 5. BM25 orders a bit better (3 more questions at rank 1, all
+  5 reworded misses at rank 1). Retrieval is deterministic, so that's real, just small. The latency gap is
+  probably machine load, not the base.
+- Unlike MiniLM, m3 does pick the passage with the specific rule or number. The difference is the model,
+  not the idea of reranking.
+- Both `internal_policy` questions end up outside the top 5: m3 seems to rank the company policy
+  documents below regulations. Only 2 dev questions, but worth checking against held-out.
+- `NUM_107` still missing: it isn't in any base retriever's top 20, so no reranker can see it.
+- Blocker is latency: 4-5 s p50 for search alone, one question at a time. With the model call that's
+  ~8.5 s, and at concurrency 12 the CPU is shared, so it won't meet the 10.8 s p95 bar as is.
+- Capping passage length won't help: passages are short (p95 125 words, max 234), well under the
+  512-token limit. The cost is a 568M-parameter model run 20 times per question.
+- Not running the full-precision m3 (2.27 GB): slower still, and int8 already does the job.
+- Housekeeping: I'd pasted the HF token into `.env.example` by mistake; moved to `.env` before committing.
+
+### Plumbing
+
+- `RERANK_CANDIDATES` in `.env` sets how many base hits the reranker re-scores (default 20); the run
+  summary now records it. Added by the coding agent at my request.
+
 ### Next
 
-- Swap the reranker model before considering anything paid, on the free eval only:
-  - `BAAI/bge-reranker-v2-m3` first. fastembed supports it directly (2.27 GB, plus an int8 version at
-    0.57 GB that should be faster). Larger and trained on far more than web search, so it's the fair test
-    of whether a cross-encoder can tell sibling sections apart here.
-  - `Qwen3-Reranker-0.6B` only if m3 shows promise but falls short. It's not in fastembed: it scores with
-    an LLM's yes/no output, so it needs transformers + torch (a heavy install for the reviewer) and will
-    be the slowest on CPU.
-  - Paid rerank APIs (Cohere, Voyage) only after both, with the same caveats as embedding APIs (network
-    call per question, gateway, token bar, no dated snapshot).
-  - To adopt any of them it has to beat TF-IDF's recall@5 (0.924), not just BM25's, without losing the
-    questions that are currently answered right, and keep latency reasonable at concurrency 12.
-- If none does, stop retrieval work and move to the not-permitted signal (0 of 21, a hard fail on its
-  bar). That is the bigger and surer gain.
+- 10 candidates instead of 20 (`RERANK_CANDIDATES=10`), BM25 base: should roughly halve latency. From the
+  20-candidate run, it can only lose `REG_167` (BM25 rank 18) and `REG_086` (14), so expect recall@5
+  around 0.95, still above TF-IDF's 0.924. Recall@20 will drop by construction (only 10 hits come back).
+- k = 3 instead of 5 to the model: recall@3 0.933 already beats TF-IDF's recall@5 and saves ~180 input
+  tokens per question. Separate change, measured with paid answer runs.
+- Concurrency-12 latency test of the full pipeline before any paid answer runs. That decides whether m3
+  can ship.
+- If it's too slow: a mid-size reranker (`BAAI/bge-reranker-base`, `jinaai/jina-reranker-v1-turbo-en`)
+  on the free eval. Qwen3 and paid rerank APIs drop down the list.
+- Not-permitted signal (0 of 21) after retrieval settles.
