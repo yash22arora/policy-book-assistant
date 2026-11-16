@@ -129,7 +129,7 @@ watching it.
 
 ## 4. Where role filtering happens
 
-**Status:** decided for now; revisiting with the refusal work (Nov 20).
+**Status:** decided 2026-11-13, extended 2026-11-17 for "not permitted" refusals.
 
 **What I first thought.** Filter after retrieval: get the top results, then drop anything the
 requester can't see. It felt cleaner to keep the retriever "pure".
@@ -150,11 +150,18 @@ above the requester's role. So filtering inside the retriever costs zero recall 
 
 **What I picked.** Filter inside the retriever.
 
-**What would make me reverse it.** The "not permitted" refusals. To say "you're not allowed to see
-this" instead of "there's no such rule", the system has to know a better passage exists and was
-withheld. If I can't get that signal cleanly with filtering inside the retriever, I'll score
-everything first and filter right after, while still making sure blocked text never reaches the
-prompt.
+**What changed for refusals.** To say "you're not allowed to see this" instead of "there's no such
+rule", the system has to know a better passage exists and was withheld. So retrieval now scores every
+passage once, filters for the prompt as before, and also returns three numbers about what it withheld
+(best visible score, best blocked score, rank of the best blocked passage). If the best match in the
+whole corpus is blocked, it refuses as not permitted before the model is called. No blocked id, title or
+text leaves retrieval, so a leak would need a bug in one small function, not a slip anywhere downstream;
+a test checks the answer and trace for it. 19/21 on dev with 0 false alarms, the same as the reference's
+0.9048 (`access-tfidf-20261116T185052Z`, answer runs `...-access-20261116T185648Z` and repeat).
+
+**What would make me reverse it.** A held-out set where answerable questions often have a blocked
+passage on top (false alarms), or many blocked questions whose best match is visible (misses). The
+free `access-eval` command shows both in seconds.
 
 ## 5. Whether to rerank retrieved passages
 
