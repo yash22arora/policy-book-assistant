@@ -156,6 +156,7 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
                 "corpus_dir": str(config.corpus_dir()),
                 "build_seconds": round(build_s, 3),
                 "models": _model_fingerprints(retriever),
+                "settings": {"rerank_candidates": getattr(retriever, "candidates", None)},
                 "summary": summary,
             },
             indent=2,

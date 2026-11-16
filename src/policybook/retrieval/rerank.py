@@ -18,6 +18,7 @@ Done when `uv run pytest tests/test_dense_hybrid_rerank.py -k rerank` passes, th
 
 from __future__ import annotations
 
+import os
 from datetime import date
 
 from policybook.data import Corpus
@@ -27,11 +28,13 @@ from policybook.schemas import Hit
 
 
 class RerankRetriever(Retriever):
-    def __init__(self, corpus: Corpus, base: Retriever, scorer: CrossEncoder | None = None, candidates: int = 20) -> None:
+    def __init__(self, corpus: Corpus, base: Retriever, scorer: CrossEncoder | None = None,
+                 candidates: int | None = None) -> None:
         super().__init__(corpus)
         self.base = base
         self.scorer = scorer or CrossEncoder()
-        self.candidates = candidates
+        # How many of the base retriever's hits the cross-encoder re-scores. Latency grows with it.
+        self.candidates = candidates or int(os.environ.get("RERANK_CANDIDATES") or 20)
         self.name = f"{base.name}+rerank"
 
     def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
