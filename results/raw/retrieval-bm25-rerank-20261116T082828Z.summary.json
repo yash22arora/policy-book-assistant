@@ -1,0 +1,113 @@
+{
+  "run_id": "retrieval-bm25-rerank-20261116T082828Z",
+  "kind": "retrieval_eval",
+  "retriever": "bm25+rerank",
+  "ks": [
+    1,
+    3,
+    5,
+    10,
+    20
+  ],
+  "split": "dev",
+  "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+  "build_seconds": 2.002,
+  "models": {
+    "BAAI/bge-reranker-v2-m3-int8": "e2cd5a6bcef83e8b"
+  },
+  "settings": {
+    "rerank_candidates": 10
+  },
+  "summary": {
+    "ALL": {
+      "n": 119,
+      "p_recall@1": 0.7311,
+      "p_recall@3": 0.9328,
+      "p_recall@5": 0.9496,
+      "p_recall@10": 0.9748,
+      "p_recall@20": 0.9748,
+      "d_recall@1": 0.9916,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.829,
+      "d_rr": 0.9958
+    },
+    "regulatory_interpretation": {
+      "n": 63,
+      "p_recall@1": 0.7302,
+      "p_recall@3": 0.9206,
+      "p_recall@5": 0.9524,
+      "p_recall@10": 0.9683,
+      "p_recall@20": 0.9683,
+      "d_recall@1": 0.9841,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.8265,
+      "d_rr": 0.9921
+    },
+    "numerical_reasoning": {
+      "n": 27,
+      "p_recall@1": 0.7037,
+      "p_recall@3": 0.963,
+      "p_recall@5": 0.963,
+      "p_recall@10": 0.963,
+      "p_recall@20": 0.963,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.8086,
+      "d_rr": 1.0
+    },
+    "contradiction_detection": {
+      "n": 8,
+      "p_recall@1": 0.75,
+      "p_recall@3": 1.0,
+      "p_recall@5": 1.0,
+      "p_recall@10": 1.0,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.875,
+      "d_rr": 1.0
+    },
+    "temporal_reasoning": {
+      "n": 19,
+      "p_recall@1": 0.8421,
+      "p_recall@3": 1.0,
+      "p_recall@5": 1.0,
+      "p_recall@10": 1.0,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.9211,
+      "d_rr": 1.0
+    },
+    "internal_policy": {
+      "n": 2,
+      "p_recall@1": 0.0,
+      "p_recall@3": 0.0,
+      "p_recall@5": 0.0,
+      "p_recall@10": 1.0,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.125,
+      "d_rr": 1.0
+    }
+  }
+}

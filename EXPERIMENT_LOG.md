@@ -582,15 +582,69 @@ First retrieval change that clearly beats TF-IDF.
 - `RERANK_CANDIDATES` in `.env` sets how many base hits the reranker re-scores (default 20); the run
   summary now records it. Added by the coding agent at my request.
 
+### m3 with 10 candidates (retrieval, free eval)
+
+`RERANK_CANDIDATES=10`, BM25 base. Run: `retrieval-bm25-rerank-20261116T082828Z`.
+
+|                  | BM25 + m3, 20 candidates | BM25 + m3, 10 candidates | TF-IDF |
+| ---------------- | ------------------------ | ------------------------ | ------ |
+| Recall@1         | 0.723                    | 0.731                    | 0.647  |
+| Recall@3         | 0.933                    | 0.933                    | 0.840  |
+| Recall@5         | 0.966                    | 0.950                    | 0.924  |
+| MRR              | 0.826                    | 0.829                    | 0.753  |
+| Search p50 / p95 | 4.6 / 7.0 s              | 1.7 / 3.0 s              | ~1 ms  |
+
+- Lost exactly the two predicted questions (`REG_167`, `REG_086`, BM25 ranks 18 and 14); 2.6x faster.
+- k = 3 dropped: against TF-IDF top 5 it loses 4 currently-correct questions vs 2 for k = 5, and input
+  tokens (~940) are already under the bar, so the saving buys nothing.
+
+### Answer runs at concurrency 12 (paid)
+
+Runs: `...-bm25-rerankk5-t0-m3c10-20261116T083339Z` (m3 int8, 10 candidates) and
+`...-bm25-rerankk5-t0-m3c10-repeat-20261116T084133Z`. The second was meant as a repeat, but the
+`RERANK_*` settings didn't reach that shell, so it ran MiniLM with 20 candidates. Caught from `run.json`,
+which now records the reranker model and candidate count (added by the coding agent). The settings now
+live in `.env` so this can't happen again.
+
+|                            | TF-IDF (question date, x2) | BM25 + m3, 10 cand. | BM25 + MiniLM, 20 cand. | Bar       |
+| -------------------------- | -------------------------- | ------------------- | ----------------------- | --------- |
+| Answer accuracy            | 0.849 / 0.849              | **0.882**           | 0.840                   | >= 0.88   |
+| Temporal (19)              | 0.789 / 0.789              | **0.895**           | 0.737                   | >= 0.88   |
+| Contradiction (8)          | 0.875 / 0.875              | **1.000**           | 0.875                   | >= 0.88   |
+| Quote supports answer      | 0.908 / 0.974              | 0.952               | 0.924                   | >= 0.82   |
+| Coverage                   | 0.950 / 0.941              | 0.975               | 0.933                   | >= 0.87   |
+| Input tokens per question  | 937                        | 977                 | 967                     | <= 1,005  |
+| p95 latency                | 1.8 s (concurrency 4)      | **82 s**            | 7.0 s                   | <= 10.8 s |
+
+Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0, not-permitted 0.0 in all.
+
+- m3: first run over the accuracy bar, 105 of 119. All four predicted gains came through (`CON_069`,
+  `REG_165`, `REG_172`, `REG_177`) plus `NUM_101` and `TMP_040`; four right in both TF-IDF runs went
+  wrong (`NUM_033`, `NUM_068`, `REG_134`, `REG_137`). One run only, right on the bar.
+- MiniLM: 0.840, as the retrieval eval predicted (no better than TF-IDF). Not pursuing.
+- Latency is the blocker. 82 s is per question and real, not a bug: the run took ~7 minutes vs ~1 for
+  TF-IDF. The model call is 1.3 s p50 / 2.0 s p95; the rest is the reranker waiting for CPU. Alone, m3
+  needs ~1.7 s of full-CPU time per question, so 12 in flight queue to ~20 s each at best, worse with 12
+  ONNX runs fighting over the same cores. Even MiniLM goes from 0.5 s alone to 7 s at concurrency 12.
+- To fit 10.8 s with 12 in flight, reranking has to cost about 0.6 s of CPU per question, ~3x less than m3.
+
+### Hosted rerankers? Checked the rules
+
+- Reproduction runs `scripts/reproduce.sh` on "a plain Linux box with no GPU", with egress restricted to
+  the reviewer's metered gateway (OP-05 problem page, EVALUATION_PROTOCOL.md). The gateway is
+  OpenAI-compatible, so a Cohere/Voyage/Jina rerank API or my own GPU endpoint wouldn't be reachable
+  during review. MODELS.md allows rerankers, but the egress rule decides it.
+- Using the chat model itself as a reranker doesn't fit the token bar (10 passages is ~1,000 input tokens).
+- So the reranker has to run locally on CPU, and the reviewer's box (cores unknown) is the target, not my
+  M1 Air. The laptop is a fair proxy, not the bottleneck.
+
 ### Next
 
-- 10 candidates instead of 20 (`RERANK_CANDIDATES=10`), BM25 base: should roughly halve latency. From the
-  20-candidate run, it can only lose `REG_167` (BM25 rank 18) and `REG_086` (14), so expect recall@5
-  around 0.95, still above TF-IDF's 0.924. Recall@20 will drop by construction (only 10 hits come back).
-- k = 3 instead of 5 to the model: recall@3 0.933 already beats TF-IDF's recall@5 and saves ~180 input
-  tokens per question. Separate change, measured with paid answer runs.
-- Concurrency-12 latency test of the full pipeline before any paid answer runs. That decides whether m3
-  can ship.
-- If it's too slow: a mid-size reranker (`BAAI/bge-reranker-base`, `jinaai/jina-reranker-v1-turbo-en`)
-  on the free eval. Qwen3 and paid rerank APIs drop down the list.
-- Not-permitted signal (0 of 21) after retrieval settles.
+- Faster local rerankers on the free eval, 10 candidates, BM25 base: `jinaai/jina-reranker-v1-turbo-en`,
+  `BAAI/bge-reranker-base`, then `Xenova/ms-marco-MiniLM-L-12-v2`. Pass: recall@5 >= ~0.95 and search p50
+  <= ~0.6 s alone.
+- Cap ONNX threads so concurrent reranks don't fight over cores, for whichever model wins.
+- Winner gets two answer runs at concurrency 12.
+- If none passes: ship TF-IDF (0.849) and write m3 up as the decision that won on quality and failed on
+  latency. Possibly ask Deployment.inc how many cores the review box has.
+- Not-permitted signal (0 of 21) after that.
