@@ -6,8 +6,11 @@
 #   ./scripts/reproduce.sh test          unit tests (no network, no API calls)
 #   ./scripts/reproduce.sh serve         POST /ask and GET /healthz on $PORT, corpus from $CORPUS_DIR
 #   ./scripts/reproduce.sh eval-dev      146 dev questions through the pipeline, graded with the official grader
-#   ./scripts/reproduce.sh load-test     start the service, send the held-out questions at concurrency 12,
-#                                        write results/answers.jsonl and the latency / token summary
+#   ./scripts/reproduce.sh load-test [dev|heldout]
+#                                        start the service and send a split to POST /ask at concurrency 12;
+#                                        measures latency, tokens and cost (dev: also graded). Default dev.
+#   ./scripts/reproduce.sh results       the submission's numbers: load-test dev, then results/manifest.json,
+#                                        results/answers_dev.jsonl and results/answers.jsonl from that run
 #   ./scripts/reproduce.sh freshness     build our synthetic update pack and run it before and after
 #
 # Model calls go to $LLM_BASE_URL with $LLM_API_KEY (both required for eval-*, load-test, freshness, serve).
@@ -81,17 +84,25 @@ print(f'index ready in {time.perf_counter() - t:.1f} s ({len(r.corpus.passages)}
     pb answer-eval --split dev --concurrency 12 --tag reproduce
     pb grade --run latest --judge
     ;;
-  load-test)
+  load-test|results)
     need_api
-    run_dir="results/raw/loadtest-heldout-c12-$(date -u +%Y%m%dT%H%M%SZ)"
+    split="${2:-dev}"
+    [ "$1" = results ] && split=dev
+    run_id="loadtest-$split-c12-$(date -u +%Y%m%dT%H%M%SZ)"
+    run_dir="results/raw/$run_id"
     mkdir -p "$run_dir"
     SERVICE_TRACE_PATH="$run_dir/service_trace.jsonl" uv run --frozen --no-sync policybook serve > "$run_dir/service.log" 2>&1 &
     svc=$!
     trap 'kill $svc 2>/dev/null || true' EXIT
     wait_healthy
-    pb load-test --split heldout --concurrency 12 --url "http://localhost:$PORT" --out "$run_dir"
-    cp "$run_dir/answers.jsonl" results/answers.jsonl
-    echo "results/answers.jsonl <- $run_dir/answers.jsonl"
+    pb load-test --split "$split" --concurrency 12 --url "http://localhost:$PORT" --out "$run_dir" || true
+    kill "$svc" 2>/dev/null || true
+    if [ "$split" = dev ]; then
+      pb grade --run "$run_id" --judge
+    fi
+    if [ "$1" = results ]; then
+      pb manifest --final "$run_id"
+    fi
     ;;
   freshness)
     need_api
@@ -102,7 +113,7 @@ print(f'index ready in {time.perf_counter() - t:.1f} s ({len(r.corpus.passages)}
     done
     ;;
   *)
-    sed -n '2,16p' "$0"
+    sed -n '2,19p' "$0"
     exit 2
     ;;
 esac

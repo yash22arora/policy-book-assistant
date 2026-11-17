@@ -243,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("freshness-pack", help="build our synthetic update pack into .cache/freshness/{v1,v2}")
     p.set_defaults(func=lambda args: (print(__import__("policybook.freshness_pack", fromlist=["build"]).build()), 0)[1])
 
+    from policybook.manifest import add_command as add_manifest
+
+    add_manifest(sub)
     from policybook.loadtest import add_command as add_load_test
 
     add_load_test(sub)

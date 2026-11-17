@@ -13,9 +13,13 @@ GRADER_PATH = REFERENCES_DIR / "grader.py"
 
 # What ships (decided 2026-11-17, EXPERIMENT_LOG and DECISIONS #5): TF-IDF's top 5 plus the embedder's best
 # new passage, 6 passages to the model. The service and answer-eval default to these.
+SHIPPING_MODEL = "gpt-5.4-mini-2026-03-17"  # reasoning effort none, temperature 0 (DECISIONS #1)
 SHIPPING_RETRIEVER = "tfidf+dense"
 SHIPPING_K = 6
 SHIPPING_MIX_TFIDF_N = 5
+
+# The public challenge repo commit every run used (scripts/fetch_references.sh pins the same one).
+BENCHMARK_COMMIT = "d87699bb97de6504b33f681eed66918a4d433ba0"
 
 # The grader's judge is fixed by the challenge (MODELS.md: OP-05 grader judge). Not ours to choose.
 JUDGE_MODEL = "gpt-4.1-mini-2025-04-14"
