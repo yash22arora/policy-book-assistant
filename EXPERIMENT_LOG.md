@@ -408,8 +408,36 @@ can't reach Hugging Face:
 - `test`: 103 passed. `serve`: healthy in ~1 s, a role-blocked question refused, an unreachable model returns
   HTTP 502 within seconds. `load-test` plumbing checked against that service (30 questions, concurrency 12).
 
+### Load test: held-out questions through the service at concurrency 12
+
+Run: `loadtest-heldout-c12-20261117T193048Z` (mine; `./scripts/reproduce.sh load-test`, other apps closed).
+All 272 held-out questions to `POST /ask`, 12 at a time. No grading: held-out has no labels.
+
+| Measure                         | Result                         | Bar       |
+| ------------------------------- | ------------------------------ | --------- |
+| Errors                          | 0 of 272                       |           |
+| p50 / p95 / max latency         | 1.9 s / **6.8 s** / 25.0 s     | <= 10.8 s |
+| Input tokens per question       | 834 (1,031 per model call)     | <= 1,005  |
+| Output tokens per question      | 110                            | <= 743    |
+| Cost                            | $0.305 ($0.0011 per question)  |           |
+
+- 198 answered, 52 not permitted (35 public, 17 ops requesters; legal never, as it should be), 22 not in
+  corpus. 52 of 272 skipped the model, which is why tokens per question sit under per-call tokens.
+- Retrieval is 94 ms p50 / 207 ms p95; the rest is the model call (2.0 s p50, 7.4 s p95).
+- The 25 s maximum is `NUM_127`: the first model call hit the service's 20 s timeout and the retry succeeded.
+  `TMP_044` took 18.7 s in one call. Upstream variance; p95 unaffected.
+
+Packaging check against SUBMISSION_SCHEMA.md (coding agent): OP-05 wants `results/answers_dev.jsonl`, and the
+grader's `results/answers.jsonl` is graded against dev gold, so held-out answers don't belong there (the
+reviewer produces their own through the service). The load test no longer copies anything into `results/`.
+New `policybook manifest --final <run>` builds `results/manifest.json` from every run folder (89 runs: model,
+settings, input file hash, tokens, cost, status, failed and partial ones included), copies the final dev
+answers to both answer files, and drafts `submission.yaml` outside the repo. Spend so far: about $6.09 of
+metered generation plus ~$1.41 of estimated judge calls (the grader doesn't record judge usage).
+
 ### Next
 
-- Real load test on my Mac: held-out at concurrency 12 through the service.
-- `results/manifest.json`, docs; the chat CLI last.
+- Final dev run through the service: `./scripts/reproduce.sh results` (load test of dev at concurrency 12,
+  graded, then the manifest).
+- Docs: README, DECISIONS down to three plus short notes, LANDSCAPE, MEMO, the required analysis.
 

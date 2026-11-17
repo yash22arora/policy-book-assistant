@@ -1,0 +1,20 @@
+{
+  "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_heldout.jsonl",
+  "url": "http://localhost:8000",
+  "concurrency": 12,
+  "n": 272,
+  "ok": 272,
+  "errors": 0,
+  "latency_ms": {
+    "p50": 1890.6,
+    "p95": 6762.0,
+    "max": 25011.6
+  },
+  "wall_seconds": 71.4,
+  "tokens": {
+    "input_per_q": 833.5,
+    "output_per_q": 110.3,
+    "model_calls": 220
+  },
+  "cost_usd": 0.305028
+}
