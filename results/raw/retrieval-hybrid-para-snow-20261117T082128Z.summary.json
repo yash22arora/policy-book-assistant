@@ -1,0 +1,114 @@
+{
+  "run_id": "retrieval-hybrid-para-snow-20261117T082128Z",
+  "kind": "retrieval_eval",
+  "retriever": "hybrid",
+  "ks": [
+    1,
+    3,
+    5,
+    10,
+    20
+  ],
+  "split": "dev",
+  "questions_file": "data/stress/paraphrased_dev.jsonl",
+  "corpus_dir": "/sessions/rcw-01jiya8sx7bxbk7ivgg9bd1o/mnt/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+  "build_seconds": 1.362,
+  "models": {
+    "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+  },
+  "settings": {
+    "rerank_candidates": null
+  },
+  "summary": {
+    "ALL": {
+      "n": 40,
+      "p_recall@1": 0.225,
+      "p_recall@3": 0.375,
+      "p_recall@5": 0.525,
+      "p_recall@10": 0.625,
+      "p_recall@20": 0.775,
+      "d_recall@1": 0.825,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.3402,
+      "d_rr": 0.9042
+    },
+    "regulatory_interpretation": {
+      "n": 14,
+      "p_recall@1": 0.0714,
+      "p_recall@3": 0.1429,
+      "p_recall@5": 0.4286,
+      "p_recall@10": 0.6429,
+      "p_recall@20": 0.7857,
+      "d_recall@1": 0.7857,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.2014,
+      "d_rr": 0.881
+    },
+    "numerical_reasoning": {
+      "n": 10,
+      "p_recall@1": 0.1,
+      "p_recall@3": 0.4,
+      "p_recall@5": 0.5,
+      "p_recall@10": 0.5,
+      "p_recall@20": 0.7,
+      "d_recall@1": 0.7,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.241,
+      "d_rr": 0.8333
+    },
+    "contradiction_detection": {
+      "n": 6,
+      "p_recall@1": 0.6667,
+      "p_recall@3": 0.6667,
+      "p_recall@5": 0.6667,
+      "p_recall@10": 0.8333,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.7044,
+      "d_rr": 1.0
+    },
+    "internal_policy": {
+      "n": 2,
+      "p_recall@1": 0.0,
+      "p_recall@3": 0.0,
+      "p_recall@5": 0.0,
+      "p_recall@10": 0.0,
+      "p_recall@20": 0.0,
+      "d_recall@1": 0.5,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.0,
+      "d_rr": 0.75
+    },
+    "temporal_reasoning": {
+      "n": 8,
+      "p_recall@1": 0.375,
+      "p_recall@3": 0.625,
+      "p_recall@5": 0.75,
+      "p_recall@10": 0.75,
+      "p_recall@20": 0.875,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.5188,
+      "d_rr": 1.0
+    }
+  }
+}

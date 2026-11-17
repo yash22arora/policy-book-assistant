@@ -1,0 +1,114 @@
+{
+  "run_id": "retrieval-colbert-colbertv2.0-20261117T090341Z",
+  "kind": "retrieval_eval",
+  "retriever": "colbert",
+  "ks": [
+    1,
+    3,
+    5,
+    10,
+    20
+  ],
+  "split": "dev",
+  "questions_file": null,
+  "corpus_dir": "/sessions/rcw-01jiya8sx7bxbk7ivgg9bd1o/mnt/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+  "build_seconds": 9.564,
+  "models": {
+    "colbert-ir/colbertv2.0": "dfa48fda289cf9ca"
+  },
+  "settings": {
+    "rerank_candidates": null
+  },
+  "summary": {
+    "ALL": {
+      "n": 119,
+      "p_recall@1": 0.6387,
+      "p_recall@3": 0.7899,
+      "p_recall@5": 0.8571,
+      "p_recall@10": 0.916,
+      "p_recall@20": 0.9496,
+      "d_recall@1": 0.9496,
+      "d_recall@3": 0.9832,
+      "d_recall@5": 0.9832,
+      "d_recall@10": 0.9916,
+      "d_recall@20": 0.9916,
+      "p_rr": 0.7324,
+      "d_rr": 0.9662
+    },
+    "regulatory_interpretation": {
+      "n": 63,
+      "p_recall@1": 0.5714,
+      "p_recall@3": 0.746,
+      "p_recall@5": 0.8413,
+      "p_recall@10": 0.9524,
+      "p_recall@20": 0.9841,
+      "d_recall@1": 0.9524,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.6879,
+      "d_rr": 0.9735
+    },
+    "numerical_reasoning": {
+      "n": 27,
+      "p_recall@1": 0.5556,
+      "p_recall@3": 0.7407,
+      "p_recall@5": 0.8148,
+      "p_recall@10": 0.8148,
+      "p_recall@20": 0.8889,
+      "d_recall@1": 0.8889,
+      "d_recall@3": 0.9259,
+      "d_recall@5": 0.9259,
+      "d_recall@10": 0.963,
+      "d_recall@20": 0.963,
+      "p_rr": 0.6598,
+      "d_rr": 0.9127
+    },
+    "contradiction_detection": {
+      "n": 8,
+      "p_recall@1": 0.875,
+      "p_recall@3": 1.0,
+      "p_recall@5": 1.0,
+      "p_recall@10": 1.0,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.9375,
+      "d_rr": 1.0
+    },
+    "temporal_reasoning": {
+      "n": 19,
+      "p_recall@1": 0.9474,
+      "p_recall@3": 1.0,
+      "p_recall@5": 1.0,
+      "p_recall@10": 1.0,
+      "p_recall@20": 1.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.9737,
+      "d_rr": 1.0
+    },
+    "internal_policy": {
+      "n": 2,
+      "p_recall@1": 0.0,
+      "p_recall@3": 0.0,
+      "p_recall@5": 0.0,
+      "p_recall@10": 0.0,
+      "p_recall@20": 0.0,
+      "d_recall@1": 1.0,
+      "d_recall@3": 1.0,
+      "d_recall@5": 1.0,
+      "d_recall@10": 1.0,
+      "d_recall@20": 1.0,
+      "p_rr": 0.0,
+      "d_rr": 1.0
+    }
+  }
+}
