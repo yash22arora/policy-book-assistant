@@ -237,6 +237,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
     p.set_defaults(func=cmd_access_eval)
 
+    p = sub.add_parser("serve", help="start POST /ask on $PORT, corpus from $CORPUS_DIR")
+    p.set_defaults(func=lambda args: (__import__("policybook.service", fromlist=["serve"]).serve(), 0)[1])
+
     from policybook.answer_eval import add_commands
 
     add_commands(sub)
