@@ -802,8 +802,51 @@ Verbatim 1.0, out-of-corpus 1.0 with 0 fabricated, role violations 0 in both.
   again. 97 of 146 answers were identical text despite temperature 0.
 - First concurrency-12 latency for the pipeline that ships: p95 ~2 s, a fifth of the bar.
 
+### Closing the accuracy gap with prompts (four tries, one kept)
+
+Starting point: ~101 of 119 correct (0.849) over four runs; the bar needs 105. From the error breakdown,
+the steady failures were 6 retrieval misses, 5 maths/date slips with the right passage in hand, 2 misreads,
+3 wording or judge cases, and the old question-date problem. Retrieval stays TF-IDF, so this was all prompt.
+
+| Try | Runs (correct of 119) | Temporal | Contradiction | Tokens in / out | Kept? |
+| --- | --- | --- | --- | --- | --- |
+| Baseline (access runs, question date always shown) | 101, 101, 103, 99 | ~0.80 | 0.875 | 818 / ~120 | |
+| "State values you calculate; give the date or number" | 89 (one run) | 0.421 | 0.875 | | No |
+| `working` scratchpad field | 99, 100 | 0.737 | 0.875 | 887 / 179 | No |
+| `working` + standalone answers + date only when asked | 103, 100 | 0.842 / 0.895 | 0.750 | 908 / 214 | No |
+| **Date only when asked** | **103, 102** | **0.895 / 0.895** | 0.875 | **791 / 116** | **Yes** |
+
+Runs: `...-t0-computed-20261116T195845Z`, `...-t0-working-20261116T201940Z` (+ repeat),
+`...-t0-standalone-date-20261116T203529Z` (+ repeat), `...-t0-date-only-20261117T053703Z` (+ repeat).
+
+- **"Give the date or number"** made answers terse, and the judge marks an answer wrong when it drops a
+  condition the gold has. "Three years." instead of "three years from commencement of production or
+  allotment, whichever is later". Lost 15, gained 1. Reverted after one run.
+- **`working` scratchpad** (my idea from the error breakdown, built by the coding agent): a JSON field
+  before the answer for notes and arithmetic, kept in the trace only. The notes were sensible and fixed
+  `TMP_040`, but the model moved its explanation into `working` and kept a bare result in `answer`
+  ("introduced on 15-06-2023", dropping which amendment). Net -1.5.
+- **`working` + "answer must stand on its own"** won back the trimmed answers, but longer answers brought
+  new extra claims the judge penalises, and its notes talked `CON_036` from "Yes" into "No" (contradiction
+  0.875 -> 0.750). Net zero, ~90 more tokens per question. Dropped.
+- **Question date only when the question asks about a point in time** (currently, at present, today, now,
+  as of, as on, in force on). On dev only 4 questions qualify and 3 of those are role-blocked anyway, so
+  for answerable questions the placeholder 2020-01-01 is simply gone. `TMP_064` (1/4 -> 2/2) stops
+  refusing, the other date questions stay right, temporal passes in both runs, and the prompt is smaller.
+  One new miss, `REG_111`, adds an extra sentence the gold doesn't have. Code by the coding agent at my
+  request; the cue list was checked against dev first, since wider cues ("latest", "at the time of")
+  mostly matched questions that don't need a date.
+
+Bars now: everything passes except accuracy (0.866 / 0.857 vs 0.88, ~2-3 questions short) and
+contradiction (7/8, one short). Of the 15 always-wrong questions, 6 are retrieval misses only m3 fixed
+(including `CON_069`, the contradiction one), 5 are reasoning slips that move a question or two between
+runs, 4 are wording or extra claims. I think this is about the ceiling for prompt changes on TF-IDF.
+
 ### Next
 
-- Everything passes except accuracy (~4 questions short of 0.88), temporal (unstable around its bar) and
-  contradiction (7 of 8, one short). Error breakdown of the wrong answers, retrieval left as is.
+- Stop prompt tuning. Ship this prompt.
+- Wait for Deployment.inc's answer on the evaluation machine; if it's big enough, m3 closes both gaps
+  (0.882, contradiction 1.0).
+- Build what's needed either way: the `POST /ask` service, freshness (corpus as input, update pack),
+  `reproduce.sh`, the held-out run and `results/manifest.json`, then the docs.
 
