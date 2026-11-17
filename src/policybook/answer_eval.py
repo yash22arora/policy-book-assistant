@@ -90,7 +90,10 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
     config.load_dotenv()
     model = args.model
     effort = None if args.reasoning == "omit" else args.reasoning
-    split_path = config.dev_questions_path() if args.split == "dev" else config.heldout_questions_path()
+    if args.questions:
+        split_path = Path(args.questions)
+    else:
+        split_path = config.dev_questions_path() if args.split == "dev" else config.heldout_questions_path()
     questions = load_questions(split_path)
     if args.ids:
         wanted = set(args.ids.split(","))
@@ -151,6 +154,7 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
                      "k": args.k, "max_output_tokens": args.max_output_tokens,
                      "concurrency": args.concurrency, "rpm": args.rpm,
                      "temperature": args.temperature, "tag": args.tag,
+                     "questions_file": str(split_path), "corpus_dir": str(config.corpus_dir()),
                      "retrieval_models": _retrieval_models(retriever),
                      "rerank_candidates": getattr(retriever, "candidates", None),
                      "rerank_threads": getattr(getattr(retriever, "scorer", None), "threads", None),
@@ -188,6 +192,23 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_freshness(answers_path: Path, gold_rows: list[dict], corpus_dir: Path) -> None:
+    """The reviewer's freshness rule: no superseded document cited as current. Only meaningful once some
+    document in the corpus supersedes another; silent otherwise."""
+    from policybook.freshness import superseded_cited_as_current, successors
+    from policybook.schemas import Question
+
+    corpus = load_corpus(corpus_dir)
+    if not successors(corpus):
+        return
+    gold = {g["id"]: Question.model_validate(g) for g in gold_rows}
+    bad = {a["id"]: superseded_cited_as_current(a, gold[a["id"]], corpus) for a in read_jsonl(answers_path)}
+    bad = {k: v for k, v in bad.items() if v}
+    print(f"{'superseded cited as current':<30}{len(bad):>10}   0")
+    for qid, docs in bad.items():
+        print(f"    {qid}: {', '.join(docs)}")
+
+
 def cmd_grade(args: argparse.Namespace) -> int:
     config.load_dotenv()
     (run_id,) = _resolve_runs([args.run])
@@ -198,7 +219,11 @@ def cmd_grade(args: argparse.Namespace) -> int:
         print(f"no answers at {answers_path}", file=sys.stderr)
         return 2
     ids = {a["id"] for a in read_jsonl(answers_path)}
-    gold_rows = [g for g in read_jsonl(config.dev_questions_path()) if g["id"] in ids]
+    # Grade against the question file and corpus the run used (dev by default; the freshness pack has its own).
+    settings = json.loads((run_dir / "run.json").read_text()).get("settings", {}) if (run_dir / "run.json").exists() else {}
+    questions_file = Path(settings.get("questions_file") or config.dev_questions_path())
+    corpus_dir = Path(settings.get("corpus_dir") or config.corpus_dir())
+    gold_rows = [g for g in read_jsonl(questions_file) if g["id"] in ids]
     if len(gold_rows) != len(ids):
         print("some answer ids are not in the dev gold (grading needs dev answers)", file=sys.stderr)
         return 2
@@ -207,7 +232,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
 
     report = run_dir / ("grade.json" if args.judge else "grade_nojudge.json")
     cmd = [sys.executable, str(config.GRADER_PATH), "--pred", str(answers_path), "--gold", str(gold_path),
-           "--corpus", str(config.corpus_dir() / "manifest.jsonl"), "--report", str(report)]
+           "--corpus", str(corpus_dir / "manifest.jsonl"), "--report", str(report)]
     if args.judge:
         cmd += ["--judge-model", config.JUDGE_MODEL]
     else:
@@ -229,6 +254,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
     for key, bar in bars:
         v = summary.get(key)
         print(f"{key:<30}{'—' if v is None else v:>10}   {bar}")
+    _print_freshness(answers_path, gold_rows, corpus_dir)
     for name, s in summary.get("slices", {}).items():
         print(f"{'slice ' + name + ' accuracy':<30}{'—' if s['answer_accuracy'] is None else s['answer_accuracy']:>10}"
               f"   >= 0.88   (n={s['n']})")
@@ -275,6 +301,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
 def add_commands(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("answer-eval", help="answer questions end to end with a model (costs API calls)")
     p.add_argument("--split", choices=["dev", "heldout"], default="dev")
+    p.add_argument("--questions", default="", help="question file instead of a split (e.g. the freshness pack)")
     p.add_argument("--model", default=None, help="exact snapshot; default $LLM_MODEL")
     p.add_argument("--reasoning", choices=[*REASONING_EFFORTS, "omit"], default=None,
                    help="reasoning effort; 'omit' sends none (for non-reasoning models). Default $LLM_REASONING_EFFORT or none")

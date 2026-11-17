@@ -32,11 +32,12 @@ class TfidfDenseRetriever(Retriever):
         self.dense = DenseRetriever(corpus, embedder=embedder)
         self.tfidf_n = tfidf_n if tfidf_n is not None else int(os.environ.get("MIX_TFIDF_N") or config.SHIPPING_MIX_TFIDF_N)
 
-    def _mix(self, tfidf_hits: list[Hit], query: str, k: int, role: str, as_of: date | None) -> list[Hit]:
+    def _mix(self, tfidf_hits: list[Hit], query: str, k: int, role: str, as_of: date | None,
+             exclude_docs: set[str] | None = None) -> list[Hit]:
         picked: list[Hit] = list(tfidf_hits[: self.tfidf_n])
         seen = {h.passage_id for h in picked}
         # Ask the embedder for enough hits that duplicates can't leave slots empty.
-        for h in self.dense.search(query, k=k + self.tfidf_n, role=role, as_of=as_of) + tfidf_hits:
+        for h in self.dense.search(query, k=k + self.tfidf_n, role=role, as_of=as_of, exclude_docs=exclude_docs) + tfidf_hits:
             if len(picked) >= k:
                 break
             if h.passage_id not in seen:
@@ -44,12 +45,16 @@ class TfidfDenseRetriever(Retriever):
                 seen.add(h.passage_id)
         return [h.model_copy(update={"rank": r}) for r, h in enumerate(picked[:k], start=1)]
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        return self._mix(self.tfidf.search(query, k=k, role=role, as_of=as_of), query, k, role, as_of)
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
+        tfidf_hits = self.tfidf.search(query, k=k, role=role, as_of=as_of, exclude_docs=exclude_docs)
+        return self._mix(tfidf_hits, query, k, role, as_of, exclude_docs)
 
     def has_scores(self) -> bool:  # the access check runs on TF-IDF's per-passage scores
         return True
 
-    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None):
-        tfidf_hits, access = self.tfidf.search_with_access(query, k=k, role=role, as_of=as_of)
-        return self._mix(tfidf_hits, query, k, role, as_of), access
+    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None,
+                           exclude_docs: set[str] | None = None):
+        tfidf_hits, access = self.tfidf.search_with_access(query, k=k, role=role, as_of=as_of,
+                                                           exclude_docs=exclude_docs)
+        return self._mix(tfidf_hits, query, k, role, as_of, exclude_docs), access

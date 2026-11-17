@@ -98,5 +98,6 @@ class Bm25Retriever(Retriever):
                     (self.k1 + 1) / (tf + self.length_norm[i])
         return scores
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        return self.top_k(self.scores(query), k, role)
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
+        return self.top_k(self.scores(query), k, role, exclude_docs)

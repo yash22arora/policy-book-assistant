@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from policybook import generate
 from policybook.access import is_not_permitted
+from policybook.freshness import excluded_docs
 from policybook.data import Corpus
 from policybook.llm import LLMClient, LLMError
 from policybook.retrieval.base import Retriever
@@ -43,10 +44,11 @@ def answer_one(
     """Return (answer_row, trace_row). answer_row is exactly what the grader reads."""
     gen = gen or Generator.default()
     t0 = time.perf_counter()
+    excluded = excluded_docs(question, corpus)  # versions not in force for this question (freshness)
     if retriever.has_scores():
         hits, access = retriever.search_with_access(question.question, k=k, role=question.role,
-                                                    as_of=question.as_of)
-    else:  # composite retrievers (hybrid, rerank) have no per-passage scores, so no access check
+                                                    as_of=question.as_of, exclude_docs=excluded)
+    else:  # composite retrievers (hybrid, rerank) have no per-passage scores: no access check, no exclusion
         hits, access = retriever.search(question.question, k=k, role=question.role, as_of=question.as_of), None
     passages = [corpus.by_id[h.passage_id] for h in hits]
 
@@ -56,6 +58,7 @@ def answer_one(
         "as_of": str(question.as_of) if question.as_of else None,
         "hits": [h.model_dump() for h in hits],  # visible passages only
         "access": asdict(access) if access else None,  # numbers only, never blocked ids or text
+        "excluded_docs": len(excluded),  # a count: the ids could include documents above the role
         "error": None,
     }
 

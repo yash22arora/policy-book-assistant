@@ -56,6 +56,56 @@ def date_matters(question_text: str) -> bool:
     return bool(_DATE_CUE.search(question_text))
 
 
+# For choosing between versions of a document (freshness). Broader than _DATE_CUE on purpose: it only has to
+# notice that a question *might* be about another time, not work out which date.
+_NOW_CUE = re.compile(r"\b(currently|current|at present|presently|today|now|in force today)\b", re.I)
+_AT_DATE_CUE = re.compile(r"\b(as of|as on|in force (?:on|as of))\b", re.I)
+_OTHER_TIME_CUE = re.compile(
+    r"\b((?:19|20)\d{2}|FY ?\d{2,4}|january|february|march|april|june|july|august|september|october|"
+    r"november|december|may(?=\s+\d)|before|after|prior to|until|since|original(?:ly)?|earlier|previous(?:ly)?|"
+    r"former(?:ly)?|old(?:er)?|used to|at the time|amend(?:ed|ment)?|version)\b|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\b\d{1,2}\s+may\b",
+    re.I)
+
+
+def time_reference(question_text: str) -> str:
+    """How a question relates to time, for picking document versions:
+    "at_date" (as of / as on / in force on: the question's as_of date is the date asked about),
+    "now" (currently, today, at present...), "other" (mentions some other time: a year, a month, "before",
+    "original", "amendment"...), or "none"."""
+    if _AT_DATE_CUE.search(question_text):
+        return "at_date"
+    if _OTHER_TIME_CUE.search(question_text):
+        return "other"
+    if _NOW_CUE.search(question_text):
+        return "now"
+    return "none"
+
+
+# Freshness rule, added to the prompt only when retrieval kept two versions of a document, so the prompt for
+# every other question (the whole dev set included) is unchanged. A second rule ("say a document replaced the
+# earlier one; a withdrawal is an answer") was tried and dropped: the model ignored it, because rules 3-4 only
+# allow facts that are in the quote, and "replaced" lives in the header (EXPERIMENT_LOG, 2026-11-18).
+VERSIONS_RULE = ("Some passages are different versions of the same rule. Use the version in force at the time the "
+                 "question asks about (the latest one if it asks about no particular time), and say which version "
+                 "you used and that the other one replaced it or was replaced by it.")
+
+
+def _header_dates(doc, corpus: Corpus) -> str:
+    """'effective <date>', plus what the document replaces when the manifest says so (freshness). Documents
+    that replace nothing, the whole published corpus included, get exactly the header they always had."""
+    out = f"effective {doc.effective_date}"
+    replaced = [corpus.docs[d] for d in doc.supersedes if d in corpus.docs]
+    if replaced:
+        out += "; replaces " + "; ".join(f"{r.title}, effective {r.effective_date}" for r in replaced)
+    return out
+
+
+def _has_two_versions(passages: list[Passage], corpus: Corpus) -> bool:
+    """True when the passages include a document and one that supersedes it."""
+    doc_ids = {p.doc_id for p in passages}
+    return any(old in doc_ids for d in doc_ids for old in corpus.docs[d].supersedes)
+
+
 def build_messages(question: Question, passages: list[Passage], corpus: Corpus) -> tuple[list[dict], dict[str, Passage]]:
     """Return (messages, label_map).
 
@@ -88,12 +138,14 @@ Instructions:
     lines += ["", "Passages:"]
     for doc_id, doc_passages in groups.items():
         doc = corpus.docs[doc_id]
-        lines.append(f"\n# {doc.title} (effective {doc.effective_date})")
+        lines.append(f"\n# {doc.title} ({_header_dates(doc, corpus)})")
         for passage in doc_passages:
             label = f"P{len(label_map) + 1}"
             label_map[label] = passage
             lines.append(f"[{label}] {passage.text}")
 
+    if _has_two_versions(passages, corpus):
+        system_prompt = system_prompt.rstrip("\n") + "\n6. " + VERSIONS_RULE + "\n"
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": "\n".join(lines)},

@@ -38,16 +38,22 @@ class Retriever(ABC):
     def has_scores(self) -> bool:
         return type(self).scores is not Retriever.scores
 
-    def search_with_access(self, query: str, k: int, role: str,
-                           as_of: date | None = None) -> tuple[list[Hit], AccessCheck]:
+    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None,
+                           exclude_docs: set[str] | None = None) -> tuple[list[Hit], AccessCheck]:
         """Visible hits for the prompt, plus what retrieval saw beyond the requester's role.
 
         One scoring pass feeds both, so the access check judges exactly what the hits came from.
+        Passages of `exclude_docs` (not in force for this question) are pushed below everything else, so
+        they can neither be retrieved nor make a question look role-blocked.
         """
         scores = self.scores(query)
-        return self.top_k(scores, k, role), check_access(scores, self.corpus, role)
+        if exclude_docs:
+            scores = scores.copy()
+            mask = np.array([p.doc_id in exclude_docs for p in self.corpus.passages])
+            scores[mask] = scores.min() - 1.0
+        return self.top_k(scores, k, role, exclude_docs), check_access(scores, self.corpus, role)
 
-    def top_k(self, scores: np.ndarray, k: int, role: str) -> list[Hit]:
+    def top_k(self, scores: np.ndarray, k: int, role: str, exclude_docs: set[str] | None = None) -> list[Hit]:
         """
         Shared by every score-based retriever: `scores[i]` is the score of `self.corpus.passages[i]`.
         Return the k best passages the requester may see, best first, as Hits with rank 1..k.
@@ -65,6 +71,8 @@ class Retriever(ABC):
         for idx in ranked_indices:
             passage = self.corpus.passages[idx]
             doc_meta = self.corpus.doc_of(passage.passage_id)
+            if exclude_docs and passage.doc_id in exclude_docs:  # not in force for this question
+                continue
             if can_see(role, doc_meta.role):
                 hits.append(Hit(
                     passage_id=passage.passage_id,

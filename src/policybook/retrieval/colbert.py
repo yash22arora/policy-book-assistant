@@ -87,8 +87,9 @@ class ColbertRetriever(Retriever):
         best_per_passage = np.maximum.reduceat(sim, self.starts, axis=1)  # (n_query_tokens, n_passages)
         return best_per_passage.sum(axis=0)
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        return self.top_k(self.scores(query), k, role)
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
+        return self.top_k(self.scores(query), k, role, exclude_docs)
 
 
 class ColbertRerankRetriever(Retriever):
@@ -105,16 +106,18 @@ class ColbertRerankRetriever(Retriever):
         self.name = f"{base.name}+colbert"
         self._index = {p.passage_id: i for i, p in enumerate(corpus.passages)}
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        cands = self.base.search(query, k=self.candidates, role=role, as_of=as_of)
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
+        cands = self.base.search(query, k=self.candidates, role=role, as_of=as_of, exclude_docs=exclude_docs)
         s = self.colbert.scores(query)
         ordered = sorted(cands, key=lambda h: -s[self._index[h.passage_id]])  # stable: ties keep base order
         return [Hit(passage_id=h.passage_id, doc_id=h.doc_id, score=float(s[self._index[h.passage_id]]), rank=r)
                 for r, h in enumerate(ordered[:k], start=1)]
 
-    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None):
-        _, access = self.base.search_with_access(query, k=1, role=role, as_of=as_of)
-        return self.search(query, k, role, as_of), access
+    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None,
+                           exclude_docs: set[str] | None = None):
+        _, access = self.base.search_with_access(query, k=1, role=role, as_of=as_of, exclude_docs=exclude_docs)
+        return self.search(query, k, role, as_of, exclude_docs), access
 
     def has_scores(self) -> bool:  # the pipeline may call search_with_access (via the base retriever)
         return self.base.has_scores()

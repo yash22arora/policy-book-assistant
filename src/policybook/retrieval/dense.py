@@ -40,5 +40,6 @@ class DenseRetriever(Retriever):
         query_vector = self.embedder.encode_query(query)
         return self.passage_vectors @ self.embedder.encode_query(query)
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
-        return self.top_k(self.scores(query), k, role)
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
+        return self.top_k(self.scores(query), k, role, exclude_docs)

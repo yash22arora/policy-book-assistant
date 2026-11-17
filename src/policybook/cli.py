@@ -240,6 +240,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("serve", help="start POST /ask on $PORT, corpus from $CORPUS_DIR")
     p.set_defaults(func=lambda args: (__import__("policybook.service", fromlist=["serve"]).serve(), 0)[1])
 
+    p = sub.add_parser("freshness-pack", help="build our synthetic update pack into .cache/freshness/{v1,v2}")
+    p.set_defaults(func=lambda args: (print(__import__("policybook.freshness_pack", fromlist=["build"]).build()), 0)[1])
+
     from policybook.answer_eval import add_commands
 
     add_commands(sub)
