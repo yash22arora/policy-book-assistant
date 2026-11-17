@@ -379,9 +379,19 @@ All runs: verbatim 1.0, role violations 0, not-permitted and out-of-corpus quest
 - Which v2 question fails moves between runs (6 answerable questions, one per case), so this pack checks
   behaviour, not a score.
 
+### Re-indexing cost and service timeouts (plumbing, coding agent)
+
+- Embeddings are now cached per passage text instead of per whole corpus, so a corpus update only embeds the
+  passages that are new or changed (a test checks: v1 -> v2 embeds 1 of 2). Lookups go by the current texts
+  only, so removed or edited text can't come back from the cache. Old whole-corpus cache files are reused
+  once if they match. With a warm cache the index builds in ~1.5-3.5 s; a cold start embeds all ~400
+  passages once.
+- The service's model client now gives up sooner (20 s timeout, 3 attempts; `SERVICE_LLM_*` in `.env`)
+  instead of holding a request for minutes on a dead upstream. Batch evals keep the longer defaults, which
+  wait out rate limits.
+- The end-to-end eval test pins `--retriever tfidf` so it never loads a real embedding model.
+
 ### Next
 
-- Embeddings cached per passage, so an update only re-embeds new passages (re-indexing cost).
-- Cap the model client's timeout and retries in the service before the load test.
 - `reproduce.sh`, load test at concurrency 12, held-out run, docs; the chat CLI last.
 
