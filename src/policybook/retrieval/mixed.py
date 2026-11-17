@@ -6,7 +6,7 @@ question is reworded (0.350 on the paraphrase stress set). The snowflake embedde
 `tfidf_n` slots are TF-IDF's, the rest go to the embedder, duplicates skipped, and if the embedder runs
 out TF-IDF fills the gap. Simulated from saved runs: 3 + 2 gave 0.933 dev / 0.575 reworded.
 
-`tfidf_n` comes from MIX_TFIDF_N in .env (default 3). The not-permitted check stays on TF-IDF's scores.
+`tfidf_n` comes from MIX_TFIDF_N in .env, defaulting to what ships (config.SHIPPING_MIX_TFIDF_N = 5). The not-permitted check stays on TF-IDF's scores.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 from datetime import date
 
+from policybook import config
 from policybook.data import Corpus
 from policybook.retrieval.base import Retriever
 from policybook.retrieval.dense import DenseRetriever
@@ -29,7 +30,7 @@ class TfidfDenseRetriever(Retriever):
         super().__init__(corpus)
         self.tfidf = TfidfRetriever(corpus)
         self.dense = DenseRetriever(corpus, embedder=embedder)
-        self.tfidf_n = tfidf_n if tfidf_n is not None else int(os.environ.get("MIX_TFIDF_N") or 3)
+        self.tfidf_n = tfidf_n if tfidf_n is not None else int(os.environ.get("MIX_TFIDF_N") or config.SHIPPING_MIX_TFIDF_N)
 
     def _mix(self, tfidf_hits: list[Hit], query: str, k: int, role: str, as_of: date | None) -> list[Hit]:
         picked: list[Hit] = list(tfidf_hits[: self.tfidf_n])

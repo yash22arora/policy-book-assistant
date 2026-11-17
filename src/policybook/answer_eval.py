@@ -278,8 +278,8 @@ def add_commands(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--model", default=None, help="exact snapshot; default $LLM_MODEL")
     p.add_argument("--reasoning", choices=[*REASONING_EFFORTS, "omit"], default=None,
                    help="reasoning effort; 'omit' sends none (for non-reasoning models). Default $LLM_REASONING_EFFORT or none")
-    p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
-    p.add_argument("--k", type=int, default=5, help="passages sent to the model")
+    p.add_argument("--retriever", choices=sorted(REGISTRY), default=config.SHIPPING_RETRIEVER)
+    p.add_argument("--k", type=int, default=config.SHIPPING_K, help="passages sent to the model")
     p.add_argument("--limit", type=int, default=0, help="only the first N questions (smoke test)")
     p.add_argument("--ids", default="", help="comma-separated question ids")
     p.add_argument("--concurrency", type=int, default=4)
