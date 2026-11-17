@@ -15,6 +15,7 @@ import time
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 from policybook import config
 from policybook.data import load_corpus, load_questions, write_jsonl
@@ -48,18 +49,18 @@ def _model_fingerprints(retriever) -> dict:
     stack = [retriever]
     while stack:
         r = stack.pop()
-        for attr in ("embedder", "scorer"):
+        for attr in ("embedder", "scorer", "encoder"):
             m = getattr(r, attr, None)
             if m is not None:
                 found[m.model_name] = m.fingerprint()
-        stack += [getattr(r, a) for a in ("base", "bm25", "dense") if getattr(r, a, None) is not None]
+        stack += [getattr(r, a) for a in ("base", "bm25", "dense", "colbert", "tfidf") if getattr(r, a, None) is not None]
     return found
 
 
 def cmd_retrieval_eval(args: argparse.Namespace) -> int:
     ks = sorted({int(k) for k in args.k.split(",")})
     corpus = load_corpus()
-    questions = load_questions(config.dev_questions_path())
+    questions = load_questions(Path(args.questions) if args.questions else config.dev_questions_path())
     scored = [q for q in questions if q.gold_citations]  # refusal questions have no gold passage
 
     t0 = time.perf_counter()
@@ -142,7 +143,8 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
             print(f"  {qid:<28} {'rank ' + str(rank) if rank else 'not found'}")
 
     # ---- save the raw run (every run, good or bad, is evidence) ----
-    run_id = f"retrieval-{args.retriever.replace('+', '-')}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    tag = f"-{args.tag}" if args.tag else ""
+    run_id = f"retrieval-{args.retriever.replace('+', '-')}{tag}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     raw_path = config.RAW_DIR / f"{run_id}.jsonl"
     write_jsonl(raw_path, rows)
     summary_path = config.RAW_DIR / f"{run_id}.summary.json"
@@ -154,10 +156,12 @@ def cmd_retrieval_eval(args: argparse.Namespace) -> int:
                 "retriever": args.retriever,
                 "ks": ks,
                 "split": "dev",
+                "questions_file": args.questions or None,
                 "corpus_dir": str(config.corpus_dir()),
                 "build_seconds": round(build_s, 3),
                 "models": _model_fingerprints(retriever),
-                "settings": {"rerank_candidates": getattr(retriever, "candidates", None)},
+                "settings": {"rerank_candidates": getattr(retriever, "candidates", None),
+                             "mix_tfidf_n": getattr(retriever, "tfidf_n", None)},
                 "summary": summary,
             },
             indent=2,
@@ -225,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--retriever", choices=sorted(REGISTRY), default="tfidf")
     p.add_argument("--k", default="1,3,5,10,20", help="comma-separated cut-offs")
     p.add_argument("--watch", default="", help='comma-separated question ids, or "misses" for the 6 known TF-IDF misses')
+    p.add_argument("--questions", default="", help="question file with gold citations (default: dev set)")
+    p.add_argument("--tag", default="", help="short label added to the run id")
     p.set_defaults(func=cmd_retrieval_eval)
 
     p = sub.add_parser("access-eval", help="score the not-permitted decision on the dev set (free, no API)")

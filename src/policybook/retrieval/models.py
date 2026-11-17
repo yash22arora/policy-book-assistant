@@ -21,7 +21,8 @@ import numpy as np
 
 from policybook import config
 
-DEFAULT_EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # 384-dim, ~67 MB; override with EMBED_MODEL
+# Chosen 2026-11-17: best of four on dev and on reworded questions (EXPERIMENT_LOG). Override with EMBED_MODEL.
+DEFAULT_EMBED_MODEL = "snowflake/snowflake-arctic-embed-m"  # 768-dim, ~0.43 GB, needs a query prefix
 DEFAULT_RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"  # cross-encoder, ~80 MB; override with RERANK_MODEL
 CACHE_DIR = config.REPO_ROOT / ".cache" / "embeddings"
 # Query instructions the model card requires for short query -> passage retrieval. Matched by substring.
