@@ -61,7 +61,7 @@ reasoning that none can't do.
 
 ## 2. How the question's date is used
 
-**Status:** decided 2026-11-15. Found by reading failures, not by planning.
+**Status:** decided 2026-11-15, tightened 2026-11-17. Found by reading failures, not by planning.
 
 **What I first thought.** Every question comes with an `as_of` date, so the model should answer as of that
 date: show it in the prompt and tell the model to use the version in force then. That felt like the whole
@@ -92,9 +92,20 @@ temporal 0.684 / 0.684 -> 0.789 / 0.789, accuracy 98-100 -> 101 / 101 of 119, co
 
 **What I picked.** Keep the date, label it the question date, use it only for point-in-time questions.
 
-**What would make me reverse it.** If held-out or reviewer questions that genuinely depend on the date
-start getting answered with the current version instead of the one in force then. That would mean the
-"ignore it otherwise" part is too strong and needs to be tied to wording in the question.
+**Second round (2026-11-17).** "Ignore it otherwise" wasn't enough: the model still refused `TMP_064`
+and counted from 2020 on `NUM_124` in some runs. So now the code decides. The date is shown only when the
+question says it's about a point in time (currently, at present, today, now, as of, as on, in force on),
+and the prompt says a date is only given in that case. On dev that leaves 4 questions with a date, 3 of
+them role-blocked. Two runs: 103 / 102 correct (from ~101), temporal 0.895 in both, prompt 27 tokens
+smaller (`...-t0-date-only-20261117T053703Z` and repeat).
+
+**What I picked.** Show the question date only for point-in-time questions, decided by a short cue list
+in code (`date_matters()`).
+
+**What would make me reverse it.** Held-out or update-pack questions that depend on the date but are
+phrased in a way the cue list misses ("effective for FY 2026-27", "on 1 April 2025"). The fix is to widen
+one regex, and the free dev check shows straight away whether that drags the placeholder date back into
+questions that don't need it.
 
 ## 3. How the model quotes its evidence
 
