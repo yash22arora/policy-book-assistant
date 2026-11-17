@@ -45,6 +45,17 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+# Words that make a question depend on *when* it is asked. Only then is the question date shown to the
+# model. On dev, the as-of date is a placeholder (2020-01-01 for 94 of 146 questions) that gold answers
+# ignore, and the model kept refusing or counting durations from it (TMP_064, TMP_066, TMP_077, NUM_124).
+# Kept narrow on purpose: "latest", "at the time of" and "before the amendment" don't qualify.
+_DATE_CUE = re.compile(r"\b(currently|at present|presently|today|now|as of|as on|in force (?:on|as of|today))\b", re.I)
+
+
+def date_matters(question_text: str) -> bool:
+    return bool(_DATE_CUE.search(question_text))
+
+
 def build_messages(question: Question, passages: list[Passage], corpus: Corpus) -> tuple[list[dict], dict[str, Passage]]:
     """Return (messages, label_map).
 
@@ -63,7 +74,7 @@ Instructions:
 2. If the passages don't contain the answer, return `status: "not_in_corpus"` with no citations. Never infer, fabricate, or cite passages you were not given.
 3. Answer clearly and concisely, strictly following the answer schema. State only facts that appear in your quote.
 4. Each quote must be one contiguous span copied exactly from the cited passage (one or more consecutive sentences) that contains every key fact in your answer. Never paraphrase, join separate fragments, or drop qualifying details. Add a second citation only if its quote independently supports the entire answer.
-5. If the passages answer the question, answer it. Use the question date only when the question asks what applied at a particular time (e.g. "currently", "before the amendment"): then pick the version in force on that date, checking effective and "w.e.f." dates. Otherwise ignore it: don't refuse, call a rule "not yet in force", or count durations from it.
+5. If the passages answer the question, answer it. A question date is given only when the question asks what applies at a particular time: then pick the version in force on that date, checking effective and "w.e.f." dates. Never refuse because of it, or count durations from it.
 """
     # Group by document, documents ordered by their best-ranked passage, passages kept in rank order.
     groups: dict[str, list[Passage]] = {}
@@ -71,9 +82,10 @@ Instructions:
         groups.setdefault(passage.doc_id, []).append(passage)
 
     label_map: dict[str, Passage] = {}
-    lines = [f"Question: {question.question}",
-             f"Question date: {question.as_of}",
-             "", "Passages:"]
+    lines = [f"Question: {question.question}"]
+    if question.as_of and date_matters(question.question):
+        lines.append(f"Question date: {question.as_of}")
+    lines += ["", "Passages:"]
     for doc_id, doc_passages in groups.items():
         doc = corpus.docs[doc_id]
         lines.append(f"\n# {doc.title} (effective {doc.effective_date})")

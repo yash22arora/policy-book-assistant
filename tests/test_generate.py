@@ -133,3 +133,14 @@ def test_label_variants_are_accepted(setup):
     for variant in ["[P1]", "p1", "P01", "Passage 1", "1"]:
         pred = parse_reply(reply(citations=[(variant, quote)]), q, lm, c)
         assert pred.status == "answered", variant
+
+
+def test_question_date_is_shown_only_when_the_question_depends_on_it():
+    from policybook.generate import date_matters
+
+    assert date_matters("What is the limit currently in force?")
+    assert date_matters("What was the rule as of 1 April 2024?")
+    assert not date_matters("What is the latest calendar date for exercise?")
+    assert not date_matters("What applied at the time of application?")
+    assert not date_matters("What was the rule before the 2019 amendment?")
+    assert not date_matters("Is the notice known to the board?")  # "now" only as a whole word
