@@ -83,8 +83,12 @@ def build_state() -> State:
     model = os.environ.get("LLM_MODEL")
     if not model:
         raise RuntimeError("LLM_MODEL is not set")
+    # A live service shouldn't hold a request for minutes on a dead upstream: shorter timeout and fewer retries
+    # than the batch evals use (which wait out rate limits). Both overridable.
     llm = LLMClient(model=model, reasoning_effort=os.environ.get("LLM_REASONING_EFFORT") or None,
-                    temperature=float(os.environ["LLM_TEMPERATURE"]) if os.environ.get("LLM_TEMPERATURE") else None)
+                    temperature=float(os.environ["LLM_TEMPERATURE"]) if os.environ.get("LLM_TEMPERATURE") else None,
+                    timeout_s=float(os.environ.get("SERVICE_LLM_TIMEOUT_S") or 20),
+                    max_attempts=int(os.environ.get("SERVICE_LLM_MAX_ATTEMPTS") or 3))
     trace = os.environ.get("SERVICE_TRACE_PATH")
     return State(corpus=corpus, retriever=retriever, llm=llm, k=config.SHIPPING_K,
                  index_seconds=round(index_seconds, 2), trace_path=Path(trace) if trace else None)
