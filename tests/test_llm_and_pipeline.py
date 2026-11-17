@@ -161,7 +161,9 @@ def test_answer_eval_and_grade_end_to_end(monkeypatch, tmp_path, corpus, capsys)
     monkeypatch.setattr(config, "RAW_DIR", tmp_path)
     monkeypatch.setenv("LLM_MODEL", MODEL)
 
-    assert cli.main(["answer-eval", "--limit", "6", "--concurrency", "3", "--tag", "test"]) == 0
+    # TF-IDF keeps this test free of real model downloads; the shipping default adds the embedder.
+    assert cli.main(["answer-eval", "--retriever", "tfidf", "--k", "5", "--limit", "6", "--concurrency", "3",
+                     "--tag", "test"]) == 0
     (run_dir,) = tmp_path.iterdir()
     answers = [json.loads(l) for l in (run_dir / "answers.jsonl").read_text().splitlines()]
     run = json.loads((run_dir / "run.json").read_text())
@@ -189,7 +191,7 @@ def test_llm_failure_is_counted_as_an_error_not_a_refusal(monkeypatch, tmp_path,
     monkeypatch.setattr(answer_eval, "LLMClient", BrokenLLM)
     monkeypatch.setattr(config, "RAW_DIR", tmp_path)
     monkeypatch.setenv("LLM_MODEL", MODEL)
-    assert cli.main(["answer-eval", "--limit", "2"]) == 0
+    assert cli.main(["answer-eval", "--retriever", "tfidf", "--limit", "2"]) == 0
     (run_dir,) = tmp_path.iterdir()
     run = json.loads((run_dir / "run.json").read_text())
     assert run["errors"] == 2 and run["status_counts"]["error"] == 2

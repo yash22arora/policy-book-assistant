@@ -80,10 +80,12 @@ def test_restart_on_a_changed_corpus_never_returns_removed_text(tmp_path):
         c = _corpus(docs)
         return DenseRetriever(c, embedder=Embedder("fake", backend=FakeEmbedBackend(), cache_dir=tmp_path))
 
-    dense([OLD, OTHER]).search("calls hours", k=2, role="ops")  # first start: caches vectors for v1
-    hits = dense([NEW, OTHER]).search("calls hours", k=2, role="ops")  # restart on v2 (V1 removed)
+    first = dense([OLD, OTHER])  # first start: embeds both passages
+    assert first.embedder.last_embedded == 2
+    second = dense([NEW, OTHER])  # restart on v2 (V1 removed, V2 added)
+    assert second.embedder.last_embedded == 1  # only the new passage is embedded
+    hits = second.search("calls hours", k=2, role="ops")
     assert "HOURS_V1#s1" not in [h.passage_id for h in hits]
-    assert len(list(tmp_path.iterdir())) == 2  # a different corpus gets its own cache entry
 
 
 def test_superseded_citation_presented_as_current_is_flagged():

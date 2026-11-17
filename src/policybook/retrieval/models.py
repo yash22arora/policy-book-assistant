@@ -79,16 +79,35 @@ class Embedder:
         return m / np.where(norms == 0, 1, norms)
 
     def encode_passages(self, texts: Sequence[str]) -> np.ndarray:
-        """Shape (len(texts), dim). Reused from disk when the model and the exact texts match."""
-        key = hashlib.sha256(("\n\x00".join(texts) + self.model_name).encode()).hexdigest()[:16]
-        path = self.cache_dir / f"{self.model_name.replace('/', '__')}-{key}.npy" if self.cache_dir else None
+        """Shape (len(texts), dim). Cached per passage text, so after a corpus update only new or changed
+        passages are embedded. Vectors are looked up by the current texts only, so a removed or edited
+        passage can never come back from the cache."""
+        keys = [hashlib.sha256(t.encode("utf-8")).hexdigest()[:24] for t in texts]
+        store: dict[str, np.ndarray] = {}
+        path = self.cache_dir / f"{self.model_name.replace('/', '__')}-passages.npz" if self.cache_dir else None
         if path and path.exists():
-            return np.load(path)
-        vecs = self._normalise(np.array(list(self.backend.embed(list(texts)))))
-        if path:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            np.save(path, vecs)
-        return vecs
+            with np.load(path) as z:
+                store = dict(zip(z["keys"].tolist(), z["vectors"]))
+        missing = [i for i, k in enumerate(keys) if k not in store]
+        seeded = False
+        if missing and path:
+            # Older caches stored one file per exact corpus. Reuse one if it matches, instead of re-embedding.
+            legacy_key = hashlib.sha256(("\n\x00".join(texts) + self.model_name).encode()).hexdigest()[:16]
+            legacy = self.cache_dir / f"{self.model_name.replace('/', '__')}-{legacy_key}.npy"
+            if legacy.exists():
+                store.update(zip(keys, np.load(legacy)))
+                missing, seeded = [i for i, k in enumerate(keys) if k not in store], True
+        if missing or seeded:
+            if missing:
+                new = self._normalise(np.array(list(self.backend.embed([texts[i] for i in missing]))))
+                store.update({keys[i]: v for i, v in zip(missing, new)})
+            if path:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp.npz")
+                np.savez(tmp, keys=np.array(list(store)), vectors=np.stack(list(store.values())))
+                tmp.replace(path)  # never leave a half-written cache behind
+        self.last_embedded = len(missing)  # how many passages this call actually embedded (indexing cost)
+        return np.stack([store[k] for k in keys]).astype(np.float32)
 
     def encode_query(self, text: str) -> np.ndarray:
         """Shape (dim,). Adds the model's query instruction where its model card asks for one.
