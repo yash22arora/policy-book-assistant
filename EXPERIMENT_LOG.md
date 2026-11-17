@@ -435,9 +435,34 @@ settings, input file hash, tokens, cost, status, failed and partial ones include
 answers to both answer files, and drafts `submission.yaml` outside the repo. Spend so far: about $6.09 of
 metered generation plus ~$1.41 of estimated judge calls (the grader doesn't record judge usage).
 
+### Final dev run: the numbers the submission claims
+
+Run: `loadtest-dev-c12-20261117T200718Z` (`./scripts/reproduce.sh results`, final code). All 146 dev questions
+through the `POST /ask` service at concurrency 12, graded with the official grader and judge. This is the
+run `results/manifest.json` claims, chosen before it ran, not the best of several. Earlier runs of the same
+setup are in the manifest too (mix 5 + 1: 105 and 104 correct).
+
+| Bar                              | Result                          | Target    |         |
+| -------------------------------- | ------------------------------- | --------- | ------- |
+| Answer accuracy                  | 0.874 (104 / 119)               | >= 0.88   | missed  |
+| Temporal (19)                    | 0.789 (15 / 19)                 | >= 0.88   | missed  |
+| Contradiction (8)                | 1.000                           | >= 0.88   | passed  |
+| Citation verbatim / support      | 1.000 / 0.942                   | >= 0.92 / >= 0.82 | passed |
+| Coverage                         | 0.966                           | >= 0.87   | passed  |
+| Out-of-corpus refusal / fabricated | 1.000 / 0                     | >= 0.95 / 0 | passed |
+| Not-permitted refusal            | 0.905                           | >= 0.87   | passed  |
+| Role violations (deterministic)  | 0                               | 0         | passed  |
+| Tokens in / out per question     | 896 / 118                       | <= 1,005 / <= 743 | passed |
+| p95 latency, concurrency 12      | 2.8 s (held-out run: 6.8 s)     | <= 10.8 s | passed  |
+| Cost per question                | $0.0012                         |           |         |
+
+- Same accuracy as the two earlier runs of this setup (105, 104): no surprise from the service path.
+- Temporal misses: `TMP_040`, `TMP_049`, `TMP_066` are wrong in every mix run (date arithmetic over a renewal
+  window; a correct answer the judge rejects on wording; the sixth passage distracting the model);
+  `TMP_038` flipped this time.
+- Spend to date in the manifest: $7.73 (generation $6.27 metered, judge ~$1.46 estimated).
+
 ### Next
 
-- Final dev run through the service: `./scripts/reproduce.sh results` (load test of dev at concurrency 12,
-  graded, then the manifest).
 - Docs: README, DECISIONS down to three plus short notes, LANDSCAPE, MEMO, the required analysis.
 
