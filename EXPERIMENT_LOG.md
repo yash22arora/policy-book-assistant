@@ -391,7 +391,25 @@ All runs: verbatim 1.0, role violations 0, not-permitted and out-of-corpus quest
   wait out rate limits.
 - The end-to-end eval test pins `--retriever tfidf` so it never loads a real embedding model.
 
+### `reproduce.sh` and the load test (plumbing, coding agent)
+
+`scripts/reproduce.sh` modes: `setup` (Python deps from the lock file, the pinned reference repo, the
+embedding model download and a warm index; the only step that needs the internet), `test`, `serve`,
+`eval-dev`, `load-test` (starts the service, sends the 272 held-out questions at concurrency 12, writes
+`results/answers.jsonl` plus latency and token summaries) and `freshness`. Model defaults are pinned in the
+script and overridable. New `policybook load-test` command for the concurrency-12 measurement, reading
+tokens and cost from the service's own trace file.
+
+Tested from a fresh clone on a 4-core, 4 GB Linux (ARM) box, with the model cache copied in since that box
+can't reach Hugging Face:
+
+- First `setup` was OOM-killed while embedding: one batch of ~400 passages. Now 16 passages per batch: peak
+  memory 1.07 GB, cold index 54 s, then 1.1 s once cached.
+- `test`: 103 passed. `serve`: healthy in ~1 s, a role-blocked question refused, an unreachable model returns
+  HTTP 502 within seconds. `load-test` plumbing checked against that service (30 questions, concurrency 12).
+
 ### Next
 
-- `reproduce.sh`, load test at concurrency 12, held-out run, docs; the chat CLI last.
+- Real load test on my Mac: held-out at concurrency 12 through the service.
+- `results/manifest.json`, docs; the chat CLI last.
 
