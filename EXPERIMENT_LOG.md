@@ -842,11 +842,29 @@ contradiction (7/8, one short). Of the 15 always-wrong questions, 6 are retrieva
 (including `CON_069`, the contradiction one), 5 are reasoning slips that move a question or two between
 runs, 4 are wording or extra claims. I think this is about the ceiling for prompt changes on TF-IDF.
 
-### Next
+### Retrieval, step by step (summary)
 
-- Stop prompt tuning. Ship this prompt.
-- Wait for Deployment.inc's answer on the evaluation machine; if it's big enough, m3 closes both gaps
-  (0.882, contradiction 1.0).
-- Build what's needed either way: the `POST /ask` service, freshness (corpus as input, update pack),
-  `reproduce.sh`, the held-out run and `results/manifest.json`, then the docs.
+The number that matters is recall@5: how often the right passage is in the 5 that reach the model.
+TF-IDF set the bar at 0.924.
+
+| #  | Step                                          | Recall@5    | Search time (1 question) | What happened                                                                                              | Verdict            |
+| -- | --------------------------------------------- | ----------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1  | TF-IDF (baseline)                             | **0.924**   | ~1 ms                    | Right document almost always (0.979), sometimes the wrong section. 6 questions miss entirely              | Ships              |
+| 2  | BM25                                          | 0.916       | ~1 ms                    | Within 1-2 questions of TF-IDF everywhere. Lifted 2 of the 6 misses into the top 5                        | No better          |
+| 3  | Dense, bge-small                              | 0.832       | 18 ms                    | Much worse overall (exact terms need keywords), but found 4 of the 6 reworded misses                      | No                 |
+| 4  | Hybrid BM25 + dense (RRF)                     | 0.874       | 18 ms                    | Fusion rewards agreement; the weak dense side dragged BM25's best hits down (#1 -> #23). Gained 4, lost 9 | Worse than either  |
+| 5  | + MiniLM reranker, top 20                     | 0.891       | 0.5 s                    | Fixed reworded misses, but picks "same topic" over "has the number". Answer run 0.840                      | No                 |
+| 6  | + m3 reranker, top 20                         | **0.966**   | 4.2-4.6 s                | First real win: 5 of 6 misses to rank 1-2                                                                   | Too slow           |
+| 7  | m3, top 10                                    | 0.950       | 1.7 s                    | Answer runs 0.882 twice, temporal 0.895, contradiction 1.0: every quality bar passed                       | Too slow           |
+| 8  | m3 at concurrency 12                          |             | p95 82 s -> 25.6 s queued | ~1.9 s of CPU per question = ~22 s floor with 12 in flight on an M1 Air                                    | Parked (10.8 s bar) |
+| 9  | Jina turbo reranker                           | 0.916       | 0.25 s                   | Fast enough, no better than BM25                                                                            | No                 |
+| 10 | bge-reranker-base                             | 0.924       | 1.5 s                    | Same as TF-IDF, nearly as slow as m3                                                                        | No                 |
+| 11 | Bigger embedders -> hybrid                    | 0.899-0.916 | 60-250 ms                | bge-base, snowflake, mxbai plateau around 0.91. Snowflake first looked terrible: a missing query prefix (my bug) | No            |
+| 12 | Hosted rerankers or embeddings                | n/a         |                          | Review box is CPU-only and can only reach the model gateway                                                 | Ruled out          |
+
+Where it landed: TF-IDF top 5 ships. m3 is the one change that clears the quality bars but can't meet the
+latency bar on CPU (DECISIONS #5); it comes back if the evaluation machine is big enough. Outside retrieval,
+same TF-IDF: accuracy 0.798 -> 0.861 (support-quote fix, temperature 0, date fix), not-permitted 0 -> 0.905
+(access check), p95 ~2-3 s at concurrency 12.
+
 
