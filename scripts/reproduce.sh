@@ -15,6 +15,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# A local .env (not part of the submission) fills in anything the environment doesn't already set.
+if [ -f .env ]; then
+  while IFS='=' read -r key value; do
+    if [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] && [ -n "$value" ] && [ -z "${!key:-}" ]; then
+      export "$key=$value"
+    fi
+  done < .env
+fi
+
 export LLM_MODEL="${LLM_MODEL:-gpt-5.4-mini-2026-03-17}"
 export LLM_REASONING_EFFORT="${LLM_REASONING_EFFORT:-none}"
 export LLM_TEMPERATURE="${LLM_TEMPERATURE:-0}"
