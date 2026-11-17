@@ -170,6 +170,11 @@ text leaves retrieval, so a leak would need a bug in one small function, not a s
 a test checks the answer and trace for it. 19/21 on dev with 0 false alarms, the same as the reference's
 0.9048 (`access-tfidf-20261116T185052Z`, answer runs `...-access-20261116T185648Z` and repeat).
 
+**Later tweak (2026-11-18).** The blocked passage has to be clearly the best match, at least 10% above the best
+visible one. On the update pack, once a withdrawn document was excluded, two unrelated passages nearly tied
+(0.1327 blocked vs 0.1325 visible) and the system refused a public question as "not permitted". On dev any
+margin from 1.0 to 1.2 gives the same 19/21 with 0 false alarms, so 1.1 isn't tuned to that case.
+
 **What would make me reverse it.** A held-out set where answerable questions often have a blocked
 passage on top (false alarms), or many blocked questions whose best match is visible (misses). The
 free `access-eval` command shows both in seconds.
@@ -216,6 +221,48 @@ The not-permitted check stays on TF-IDF's scores.
 **What would make me reverse it.** A review box with several times my laptop's CPU, a reranker that keeps
 m3's quality at a third of its cost (none found yet), or a rule change that lets a hosted reranker
 through the gateway.
+
+## 6. Which version of a document answers a question (freshness)
+
+**Status:** decided 2026-11-18, tested on a synthetic update pack only (the reviewer's is private).
+
+**What I first thought.** Use the question's as_of date: keep whatever was in force on that date.
+
+**What changed my mind.** On dev the as_of date is a placeholder for most questions (decision 2), so it
+can't be trusted on its own. And a question asked today can be about the past ("In February 2026...",
+"Before version 2..."), which a single date can't express.
+
+**Options.**
+
+- Filter by as_of alone. Breaks dev (placeholder dates) and historical questions asked later.
+- A second, small model call to extract the date the question is about. Allowed (budget-class, through the
+  gateway), but it spends the per-question token budget, adds ~0.5-1 s, and mis-reads exactly the tricky
+  phrasings ("before the 2019 amendment", "FY 2025-26").
+- Read the wording, and only exclude when sure. No time words: a current question, superseded documents are
+  excluded. "As of" / "currently": use the as_of date. Any other time reference (a year, a month, "before",
+  "original", "amendment"): exclude nothing, and let the main model, which already reads the question,
+  pick between versions using the effective dates in the headers.
+
+**The constraint that mattered.** The reviewer's rule: a document in another's `supersedes` list must not be
+cited as current. Historical questions may cite it.
+
+**Evidence.** Synthetic pack (`data/freshness/pack.json`): a superseding version, an amendment, a withdrawal
+notice, 8 questions per corpus version. v1: everything correct. v2: superseded cited as current 0 in every
+run; answers changed where the rule changed (call hours, payment window); historical questions ("as of 1 March
+2026", "in February 2026", "before version 2") answered from the old version. Dev unaffected: no published
+document supersedes another, and the extra prompt rule only appears when two versions are retrieved.
+
+**What I picked.** The wording-based rule (`time_reference()` + `excluded_docs()`), a header that says what a
+document replaces, and a prompt rule for when two versions are both retrieved.
+
+**What still breaks.** The judge marks some correct answers wrong because they don't say the rule changed
+("09:00-18:00" without "version 2 replaced the old standard"), and a withdrawal with no replacement, asked as
+"within how many days", comes back as "not in corpus" instead of "withdrawn". Both trace back to the quote
+rules (only state what the quote says), which keep citation support at ~0.95. I tried a prompt rule for both;
+the model ignored it, so I dropped it rather than loosen the quote rules.
+
+**What would make me reverse it.** Freshness questions that depend on a date phrased in a way the wording
+check misses; the fix is one regex, and the free checks show straight away whether it disturbs dev.
 
 ## Other choices worth noting
 

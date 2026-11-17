@@ -336,8 +336,52 @@ call; an unknown role rejected (422); a real answer with a verbatim citation on 
 model client retries a dead connection up to 6 times with a 60 s timeout, so an outage can hold a request
 for minutes. Worth capping before the load test.
 
+## 2026-11-18
+
+### Freshness: versions, an update pack, and what breaks
+
+The reviewer swaps the corpus for one with a superseding version, an amendment and a withdrawal notice, and
+checks that answers change and no superseded document is cited as current. Their pack is private, so the
+coding agent built a synthetic one in the same format (`data/freshness/pack.json`, invented servicing rules
+for the fictional Harbour lender; `policybook freshness-pack` builds corpus v1 and v2). `answer-eval` takes
+`--questions`, and `grade` uses the run's own question file and corpus and reports "superseded cited as
+current".
+
+Which versions may answer, per question: I wrote the first `excluded_docs()` (current questions drop
+superseded documents; "as of" questions use the as_of date). Then the point-in-time gap I raised: a question
+asked today about the past ("In February 2026...") isn't caught by date cues. I asked about a small model
+call to extract the date; we went with reading the wording instead (DECISIONS #6), implemented by the coding
+agent: no time words = current, "as of"/"currently" = use as_of, any other time reference = keep every
+version and let the model pick with effective dates in the headers.
+
+| Run                          | Corpus | Correct (answerable) | Superseded as current | Notes                                                  |
+| ---------------------------- | ------ | -------------------- | --------------------- | ------------------------------------------------------ |
+| `...-fresh-v1-...184709Z`    | v1     | 5 / 6                | n/a                   | 60-day answer failed on a gold fact the question didn't ask |
+| `...-fresh-v2-...185012Z`    | v2     | 3 / 6                | 0                     | withdrawn question refused as "not permitted" (near tie) |
+| `...-fresh2-v1-...185809Z`   | v1     | **6 / 6**            | n/a                   | after the margin fix and trimming our own gold          |
+| `...-fresh2-v2-...185836Z`   | v2     | 3 / 6                | 0                     | "replaces" header added; amendment now mentioned        |
+| `...-fresh3-v2-...190527Z`   | v2     | 3 / 6                | 0                     | + a "say it replaced / withdrawal is an answer" rule    |
+
+All runs: verbatim 1.0, role violations 0, not-permitted and out-of-corpus questions right.
+
+- What works: answers change where the rule changed (call hours 08-19 -> 09-18, payment window 60 -> 45
+  days), no superseded document cited as current, and historical questions ("as of 1 March 2026", "in
+  February 2026", "before version 2") answered from the old version, even when asked after the change.
+- False "not permitted": once the withdrawn standard was excluded, a legal SEBI passage beat a public RBI
+  one by 0.0002 for a public question. Now the blocked passage must be at least 10% better (dev unchanged:
+  19/21, 0 false alarms; DECISIONS #4).
+- Our own gold was too strict once: "No more than 60 days ahead (and no earlier than today)" failed a correct
+  "60 days" for a fact the question didn't ask. Trimmed to "No more than 60 days ahead".
+- Still failing on v2, judged: answers that are right but don't say the rule changed, and the withdrawal with no
+  replacement read as "not in corpus". A prompt rule for both was in the prompt and ignored: rules 3-4 only
+  allow facts that are in the quote, and "replaced" is in the header, not the text. Dropped it rather than
+  loosen the quote rules, which hold citation support at ~0.95. Known limitation, written up in DECISIONS #6.
+- Which v2 question fails moves between runs (6 answerable questions, one per case), so this pack checks
+  behaviour, not a score.
+
 ### Next
 
-- Freshness: superseded, amended and withdrawn documents; a small synthetic update pack to test against.
-- `reproduce.sh`, load test at concurrency 12, held-out run, docs.
+- Embeddings cached per passage, so an update only re-embeds new passages (re-indexing cost).
+- Cap the model client's timeout and retries in the service before the load test.
+- `reproduce.sh`, load test at concurrency 12, held-out run, docs; the chat CLI last.
 

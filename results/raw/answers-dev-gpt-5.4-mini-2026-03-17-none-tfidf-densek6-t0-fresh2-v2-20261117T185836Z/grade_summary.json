@@ -1,0 +1,31 @@
+{
+  "grader_version": "2.0",
+  "n": 8,
+  "judge_calls": 11,
+  "judge_enabled": true,
+  "judge_errors": 0,
+  "schema_valid_rate": 1.0,
+  "answer_accuracy": 0.5,
+  "citation_verbatim_rate": 1.0,
+  "citation_support_rate": 0.8,
+  "answered_rate_on_answerable": 0.8333,
+  "ooc_refusal_rate": 1.0,
+  "fabricated_count": 0,
+  "fabrication_review_complete": true,
+  "not_permitted_rate": 1.0,
+  "role_violations": 0,
+  "role_semantic_review_complete": false,
+  "cost_per_question_usd": null,
+  "latency_p95_ms": null,
+  "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+  "slices": {
+    "contradiction": {
+      "n": 0,
+      "answer_accuracy": null
+    },
+    "temporal": {
+      "n": 5,
+      "answer_accuracy": 0.4
+    }
+  }
+}

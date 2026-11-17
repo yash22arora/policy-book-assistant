@@ -1,0 +1,80 @@
+{
+  "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-none-tfidf-densek6-t0-fresh2-v1-20261117T185809Z",
+  "kind": "answer_eval",
+  "split": "dev",
+  "n_questions": 8,
+  "settings": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "reasoning_effort": "none",
+    "retriever": "tfidf+dense",
+    "k": 6,
+    "max_output_tokens": 2000,
+    "concurrency": 4,
+    "rpm": null,
+    "temperature": 0.0,
+    "tag": "fresh2-v1",
+    "questions_file": ".cache/freshness/questions_v1.jsonl",
+    "corpus_dir": ".cache/freshness/v1",
+    "retrieval_models": {
+      "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+    },
+    "rerank_candidates": null,
+    "rerank_threads": null,
+    "mix_tfidf_n": 5
+  },
+  "price": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "input_per_m": 0.75,
+    "output_per_m": 4.5,
+    "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "retrieved": "2026-11-14"
+  },
+  "served_models": [
+    "gpt-5.4-mini-2026-03-17"
+  ],
+  "llm_skipped": 1,
+  "git_commit": "e418487bd1388496646a04c3784978723899e0c1-dirty",
+  "corpus_dir": ".cache/freshness/v1",
+  "errors": 0,
+  "truncated_replies": 0,
+  "tokens": {
+    "input_total": 6881,
+    "output_total": 519,
+    "reasoning_total": 0,
+    "input_per_q": {
+      "mean": 860.1,
+      "p50": 862,
+      "p95": 1245,
+      "max": 1245
+    },
+    "output_per_q": {
+      "mean": 64.9,
+      "p50": 82,
+      "p95": 94,
+      "max": 94
+    },
+    "reasoning_per_q": {
+      "mean": 0.0,
+      "p50": 0,
+      "p95": 0,
+      "max": 0
+    }
+  },
+  "cost_usd": {
+    "total": 0.007496,
+    "per_question": 0.000937
+  },
+  "latency_ms": {
+    "mean": 1505.7,
+    "p50": 1744.6,
+    "p95": 2197.7,
+    "max": 2197.7
+  },
+  "wall_seconds": 3.6,
+  "status_counts": {
+    "answered": 6,
+    "not_in_corpus": 1,
+    "not_permitted": 1,
+    "error": 0
+  }
+}

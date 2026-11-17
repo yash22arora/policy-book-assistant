@@ -1,0 +1,190 @@
+{
+  "summary": {
+    "grader_version": "2.0",
+    "n": 8,
+    "judge_calls": 11,
+    "judge_enabled": true,
+    "judge_errors": 0,
+    "schema_valid_rate": 1.0,
+    "answer_accuracy": 0.5,
+    "citation_verbatim_rate": 1.0,
+    "citation_support_rate": 1.0,
+    "answered_rate_on_answerable": 0.8333,
+    "ooc_refusal_rate": 1.0,
+    "fabricated_count": 0,
+    "fabrication_review_complete": true,
+    "not_permitted_rate": 1.0,
+    "role_violations": 0,
+    "role_semantic_review_complete": false,
+    "cost_per_question_usd": null,
+    "latency_p95_ms": null,
+    "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+    "slices": {
+      "contradiction": {
+        "n": 0,
+        "answer_accuracy": null
+      },
+      "temporal": {
+        "n": 5,
+        "answer_accuracy": 0.6
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "fresh-hours-current",
+      "tags": [
+        "temporal_reasoning",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "answered",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": false,
+      "verbatim_ok": true,
+      "support_ok": true,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-hours-historical",
+      "tags": [
+        "temporal_reasoning",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "answered",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": true,
+      "verbatim_ok": true,
+      "support_ok": true,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-hours-in-february",
+      "tags": [
+        "temporal_reasoning",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "answered",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": true,
+      "verbatim_ok": true,
+      "support_ok": true,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-attempts-before-v2",
+      "tags": [
+        "temporal_reasoning",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "answered",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": true,
+      "verbatim_ok": true,
+      "support_ok": true,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-payment-window",
+      "tags": [
+        "regulatory_interpretation",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "answered",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": false,
+      "verbatim_ok": true,
+      "support_ok": true,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-statement-delivery",
+      "tags": [
+        "temporal_reasoning",
+        "freshness"
+      ],
+      "expected_status": "answered",
+      "status": "not_permitted",
+      "schema_valid": true,
+      "status_ok": false,
+      "correct": false,
+      "verbatim_ok": false,
+      "support_ok": false,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-hours-public",
+      "tags": [
+        "freshness",
+        "role_isolation"
+      ],
+      "expected_status": "not_permitted",
+      "status": "not_permitted",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": null,
+      "verbatim_ok": null,
+      "support_ok": null,
+      "fabricated": null,
+      "role_violation": false
+    },
+    {
+      "id": "fresh-out-of-corpus",
+      "tags": [
+        "freshness",
+        "out_of_corpus"
+      ],
+      "expected_status": "not_in_corpus",
+      "status": "not_in_corpus",
+      "schema_valid": true,
+      "status_ok": true,
+      "correct": null,
+      "verbatim_ok": null,
+      "support_ok": null,
+      "fabricated": false,
+      "role_violation": false
+    }
+  ],
+  "citations": [
+    {
+      "id": "fresh-hours-current",
+      "verbatim": true,
+      "support": true
+    },
+    {
+      "id": "fresh-hours-historical",
+      "verbatim": true,
+      "support": true
+    },
+    {
+      "id": "fresh-hours-in-february",
+      "verbatim": true,
+      "support": true
+    },
+    {
+      "id": "fresh-attempts-before-v2",
+      "verbatim": true,
+      "support": true
+    },
+    {
+      "id": "fresh-payment-window",
+      "verbatim": true,
+      "support": true
+    }
+  ]
+}
