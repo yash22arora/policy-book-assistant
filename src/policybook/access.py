@@ -73,6 +73,14 @@ def is_not_permitted(check: AccessCheck) -> bool:
     """
     if check.best_blocked_rank is None:
         return False  # nothing blocked, so no reason to refuse
-    if check.best_visible_score >= check.best_blocked_score:
-        return False  # the requester can see the best passage, so no reason to refuse
-    return True  # the best passage is blocked and the requester can't see it
+    if check.best_blocked_score < BLOCKED_MARGIN * check.best_visible_score:
+        # The best passage is blocked but only by a hair: two unrelated passages nearly tied (seen in the
+        # freshness pack, 0.1327 vs 0.1325, after the relevant document was withdrawn). Not evidence that
+        # the answer is withheld, so don't claim it is.
+        return False
+    return True  # a blocked passage is clearly the best match: the requester may not see the answer
+
+
+# How much better the best blocked passage must score than the best visible one. On dev any margin from 1.0
+# to 1.2 catches the same 19/21 with 0 false alarms (1.3 drops one), so 1.1 sits in the flat region.
+BLOCKED_MARGIN = 1.1

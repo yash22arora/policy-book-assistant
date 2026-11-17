@@ -91,3 +91,8 @@ def test_nothing_from_the_blocked_document_leaks():
     assert "DOC1" not in everything  # no id, in the answer or the trace
     assert "Doc 1" not in everything  # no title
     assert "twenty five percent" not in everything  # no text
+
+
+def test_a_near_tie_with_a_blocked_passage_is_not_a_refusal():
+    assert not is_not_permitted(AccessCheck(best_visible_score=0.1325, best_blocked_score=0.1327, best_blocked_rank=1))
+
