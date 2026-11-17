@@ -34,6 +34,7 @@ QUERY_PREFIXES = {
     "mxbai-embed-large-v1": _RETRIEVAL_INSTRUCTION,
 }
 MODELS_DIR = config.REPO_ROOT / ".cache" / "models"
+EMBED_BATCH = 16  # passages per embedding call; bounds peak memory on small boxes
 
 
 class EmbedBackend(Protocol):
@@ -99,7 +100,8 @@ class Embedder:
                 missing, seeded = [i for i, k in enumerate(keys) if k not in store], True
         if missing or seeded:
             if missing:
-                new = self._normalise(np.array(list(self.backend.embed([texts[i] for i in missing]))))
+                # Small batches: one big batch of ~400 passages was OOM-killed on a 4 GB Linux box.
+                new = self._normalise(np.array(list(self._embed_batched([texts[i] for i in missing]))))
                 store.update({keys[i]: v for i, v in zip(missing, new)})
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -108,6 +110,10 @@ class Embedder:
                 tmp.replace(path)  # never leave a half-written cache behind
         self.last_embedded = len(missing)  # how many passages this call actually embedded (indexing cost)
         return np.stack([store[k] for k in keys]).astype(np.float32)
+
+    def _embed_batched(self, texts: list[str], batch_size: int = EMBED_BATCH):
+        for start in range(0, len(texts), batch_size):
+            yield from self.backend.embed(texts[start:start + batch_size])
 
     def encode_query(self, text: str) -> np.ndarray:
         """Shape (dim,). Adds the model's query instruction where its model card asks for one.
