@@ -323,8 +323,21 @@ Not-permitted 0.905, role violations 0, verbatim 1.0, out-of-corpus 1.0 with 0 f
   smoke run) before re-reading the rule that `results/raw/` must hold every run; about $0.45 of spend in
   total. Keeping every run from here on.
 
+### The service
+
+`POST /ask` and `GET /healthz` (`policybook serve`, port from `$PORT`, corpus from `CORPUS_DIR`). Scaffold by
+the coding agent: startup builds the corpus, the shipping retriever and the model client once, routes run in
+a thread pool, one trace line per request (`SERVICE_TRACE_PATH`). Written by me: `healthz` (503 until the
+index is ready, then passage count and index time) and `ask` (exactly the four contract fields; a failed
+model call is HTTP 502, never a refusal, and still leaves a trace line).
+
+Live check: index ready in ~2 s with cached embeddings; a role-blocked question refused without a model
+call; an unknown role rejected (422); a real answer with a verbatim citation on my Mac. Known gap: the
+model client retries a dead connection up to 6 times with a 60 s timeout, so an outage can hold a request
+for minutes. Worth capping before the load test.
+
 ### Next
 
-- Service: `POST /ask` on `$PORT`, `GET /healthz`, corpus from `CORPUS_DIR`.
-- Freshness (superseded and withdrawn documents), `reproduce.sh`, load test, held-out run, docs.
+- Freshness: superseded, amended and withdrawn documents; a small synthetic update pack to test against.
+- `reproduce.sh`, load test at concurrency 12, held-out run, docs.
 
