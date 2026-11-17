@@ -314,9 +314,17 @@ Not-permitted 0.905, role violations 0, verbatim 1.0, out-of-corpus 1.0 with 0 f
   run-to-run noise. What 5 + 1 adds beyond dev: it can't lose what TF-IDF finds, and on reworded questions
   it finds the right passage far more often (0.575 vs 0.350).
 
+### Shipping setup locked
+
+- Mix 5 + 1 (6 passages) is now the default for `answer-eval` and the service (`config.SHIPPING_*`).
+- Tried a shorter system prompt to bring per-call input under 1,005: saved 39 tokens per call but cost
+  3 correct answers in both runs (102 / 101), because a terser rule 3 made answers sparser ("Within two
+  month's..." without the obligation). Reverted. I deleted those two runs (and the 5-question `working`
+  smoke run) before re-reading the rule that `results/raw/` must hold every run; about $0.45 of spend in
+  total. Keeping every run from here on.
+
 ### Next
 
-- Pick the shipping retrieval: TF-IDF 5 (date-only) or mix 5 + 1, mainly on the token caveat and how much
-  weight the reworded-question risk gets.
-- Then the service, freshness, `reproduce.sh`, the held-out run and the docs.
+- Service: `POST /ask` on `$PORT`, `GET /healthz`, corpus from `CORPUS_DIR`.
+- Freshness (superseded and withdrawn documents), `reproduce.sh`, load test, held-out run, docs.
 

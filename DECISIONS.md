@@ -174,7 +174,7 @@ a test checks the answer and trace for it. 19/21 on dev with 0 false alarms, the
 passage on top (false alarms), or many blocked questions whose best match is visible (misses). The
 free `access-eval` command shows both in seconds.
 
-## 5. Whether to rerank retrieved passages
+## 5. Whether to rerank retrieved passages (and what shipped instead)
 
 **Status:** decided 2026-11-16. This one failed on latency, and it's the one I'd most like to reverse.
 
@@ -203,8 +203,15 @@ It costs ~1.9 s of CPU per question; with 12 in flight that's ~22 s of waiting n
 scheduled. Runs: `...-m3c10-20261116T083339Z`, `...-m3c10-r2-20261116T145728Z`,
 `...-m3c10-serial-20261116T155456Z`.
 
-**What I picked.** TF-IDF top 5, no reranker. Accuracy stays at 0.849, below the 0.88 bar, so the gap
-has to close some other way.
+**What I picked.** No reranker. At the time: TF-IDF top 5 (accuracy 0.849).
+
+**What shipped in the end (2026-11-17).** A reworded-question stress test showed TF-IDF falls from 0.80 to
+0.35 recall@5 when questions don't echo the documents, while the snowflake embedder holds 0.70. Fusing the
+two (RRF) had failed, so I mix instead of fuse: TF-IDF's top 5 plus the embedder's best passage that TF-IDF
+didn't pick, 6 passages in all. It can't lose anything TF-IDF finds, adds ~60 ms, and scored 105 / 104
+correct (0.882 / 0.874) with contradiction 1.0 / 0.875. Cost: ~90 more input tokens (896 per question
+averaged, 1,030 per model call). A shorter prompt to win those back cost 3 answers, so I kept the prompt.
+The not-permitted check stays on TF-IDF's scores.
 
 **What would make me reverse it.** A review box with several times my laptop's CPU, a reranker that keeps
 m3's quality at a third of its cost (none found yet), or a rule change that lets a hosted reranker
