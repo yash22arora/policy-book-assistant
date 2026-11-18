@@ -466,3 +466,15 @@ setup are in the manifest too (mix 5 + 1: 105 and 104 correct).
 
 - Docs: README, DECISIONS down to three plus short notes, LANDSCAPE, MEMO, the required analysis.
 
+
+### Side quest: a chat client (`client-cli/`)
+
+- I wanted a nicer way to demo this than curl, so I asked for a small Textual chat: the POLICY BOOK banner
+  pinned at the top, the input at the bottom, a role/date status line, and each answer shown with a badge
+  and numbered sources.
+- It calls the real `POST /ask`, so it gives the same refusals, role checks and citations as the harness.
+- The streaming is fake: the finished answer is printed a few words at a time. Real token streaming would
+  show text before the citation check runs, and that check is the whole point.
+- It lives in its own folder with its own `pyproject.toml`. Nothing in the pipeline, setup or results
+  changed, and the review box never installs it. The tests use a fake service (7 pass).
+- Written by the coding agent. I reviewed it.
