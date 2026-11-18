@@ -478,3 +478,17 @@ setup are in the manifest too (mix 5 + 1: 105 and 104 correct).
 - It lives in its own folder with its own `pyproject.toml`. Nothing in the pipeline, setup or results
   changed, and the review box never installs it. The tests use a fake service (7 pass).
 - Written by the coding agent. I reviewed it.
+
+### No access check, no answers
+
+- Closed the gap I'd left open: before this, a retriever with no per-passage scores (hybrid, or any
+  reranker) answered without the role check. A role-blocked question would come back as "not in corpus" or
+  as a guess, never as "not permitted".
+- Now `answer_one` refuses to run with one, and `answer-eval` and the service fail at startup, before any
+  model call. `retrieval-eval` still runs all of them, since ranking alone never shows anyone an answer.
+- The cross-encoder rerankers take the check from their base retriever, the same way ColBERT and the mix
+  already did. `bm25+rerank` (m3) can still answer, so the "bring m3 back on a bigger box" option in
+  DECISIONS still holds. `hybrid` and `hybrid+rerank` can't answer any more. They never had answer runs.
+  The four m3 answer runs in `results/raw` ran without the check, so re-running them now would add
+  "not permitted" refusals they didn't have.
+- Nothing shipped changes: the shipping mix already had the check. Tests: 105 pass.

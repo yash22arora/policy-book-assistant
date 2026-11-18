@@ -113,8 +113,9 @@ to 1.2 gives the same 19/21 and 0 false alarms, so it isn't tuned to that case (
 
 **What would make me reverse it.** A held-out set where answerable questions often have a blocked passage on
 top (false alarms) or blocked questions whose best match is visible (misses). `policybook access-eval` shows
-both in seconds, for free. A retriever without per-passage scores (hybrid, reranking) can't make this check
-on its own; the shipping one takes it from TF-IDF.
+both in seconds, for free. The check needs every passage scored. The shipping mix and the cross-encoder
+rerankers borrow it from their TF-IDF or BM25 base. Hybrid can't produce it, so `answer-eval` and the
+service refuse to start with it instead of answering without the check.
 
 ## 3. How time is read from a question: the question date and document versions
 
