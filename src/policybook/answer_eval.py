@@ -23,7 +23,7 @@ from pathlib import Path
 from policybook import config
 from policybook.data import load_corpus, load_questions, read_jsonl, write_jsonl
 from policybook.llm import REASONING_EFFORTS, LLMClient
-from policybook.pipeline import answer_one
+from policybook.pipeline import answer_one, require_access_check
 from policybook.prices import price_for
 from policybook.retrieval import REGISTRY
 
@@ -106,6 +106,7 @@ def cmd_answer_eval(args: argparse.Namespace) -> int:
 
     corpus = load_corpus()
     retriever = REGISTRY[args.retriever](corpus)
+    require_access_check(retriever)  # fail before any model call, not on the first question
     llm = LLMClient(model=model, reasoning_effort=effort, max_output_tokens=args.max_output_tokens,
                     rpm=args.rpm or None, temperature=args.temperature)
 

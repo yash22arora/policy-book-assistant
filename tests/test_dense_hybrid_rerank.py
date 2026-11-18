@@ -161,3 +161,30 @@ def test_cross_encoder_scores_one_call_at_a_time():
         t.join()
     assert state["max"] == 1
 
+
+
+# ---------- no access check, no answers ----------
+
+def test_retrievers_without_an_access_check_cannot_answer(embedder):
+    from datetime import date
+
+    from policybook.pipeline import NoAccessCheck, answer_one, require_access_check
+    from policybook.retrieval.tfidf import TfidfRetriever
+    from policybook.schemas import Question
+
+    c = make_corpus(TEXTS, roles=["public", "legal", "public", "public"])
+    q = Question(id="q1", question="records preserved five years", role="public", as_of=date(2026, 1, 1))
+    hybrid = HybridRetriever(c, embedder=embedder)
+    for composite in (hybrid, RerankRetriever(c, hybrid, scorer=CrossEncoder("fake", backend=FakeRerankBackend()))):
+        with pytest.raises(NoAccessCheck):
+            answer_one(q, c, composite, llm=None, k=2)  # fails before the model is ever called
+    require_access_check(TfidfRetriever(c))  # score-based ones pass
+
+
+def test_rerank_takes_the_access_check_from_its_base():
+    c = make_corpus(TEXTS, roles=["public", "legal", "public", "public"])
+    r = RerankRetriever(c, TfidfRetriever(c), scorer=CrossEncoder("fake", backend=FakeRerankBackend()), candidates=4)
+    assert r.has_scores()
+    hits, access = r.search_with_access("board grants registration", k=2, role="public")
+    assert "DOC1#s1" not in [h.passage_id for h in hits]
+    assert access.best_blocked_rank == 1  # the legal passage is the best match, so the check sees it

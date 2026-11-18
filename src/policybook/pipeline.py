@@ -33,6 +33,22 @@ class Generator:
         return cls(generate.build_messages, generate.answer_schema, generate.parse_reply)
 
 
+class NoAccessCheck(RuntimeError):
+    """The retriever can't tell whether a question needs documents above the requester's role."""
+
+
+def require_access_check(retriever: Retriever) -> None:
+    """Refuse to answer with a retriever that has no per-passage scores (hybrid, the cross-encoder rerankers).
+
+    Without scores there is no access check: a role-blocked question would reach the model with only the
+    visible passages and come back as "not in corpus" or as a guess, never as "not permitted". Ranking-only
+    work (retrieval-eval) still runs them; answering doesn't.
+    """
+    if not retriever.has_scores():
+        raise NoAccessCheck(f"retriever '{retriever.name}' has no access check, so it can't answer questions; "
+                            "use one with per-passage scores (tfidf, bm25, dense, tfidf+dense, colbert, tfidf+colbert)")
+
+
 def answer_one(
     question: Question,
     corpus: Corpus,
@@ -45,11 +61,9 @@ def answer_one(
     gen = gen or Generator.default()
     t0 = time.perf_counter()
     excluded = excluded_docs(question, corpus)  # versions not in force for this question (freshness)
-    if retriever.has_scores():
-        hits, access = retriever.search_with_access(question.question, k=k, role=question.role,
-                                                    as_of=question.as_of, exclude_docs=excluded)
-    else:  # composite retrievers (hybrid, rerank) have no per-passage scores: no access check, no exclusion
-        hits, access = retriever.search(question.question, k=k, role=question.role, as_of=question.as_of), None
+    require_access_check(retriever)
+    hits, access = retriever.search_with_access(question.question, k=k, role=question.role,
+                                                as_of=question.as_of, exclude_docs=excluded)
     passages = [corpus.by_id[h.passage_id] for h in hits]
 
     trace: dict[str, Any] = {
@@ -57,12 +71,12 @@ def answer_one(
         "role": question.role,
         "as_of": str(question.as_of) if question.as_of else None,
         "hits": [h.model_dump() for h in hits],  # visible passages only
-        "access": asdict(access) if access else None,  # numbers only, never blocked ids or text
+        "access": asdict(access),  # numbers only, never blocked ids or text
         "excluded_docs": len(excluded),  # a count: the ids could include documents above the role
         "error": None,
     }
 
-    if access is not None and is_not_permitted(access):
+    if is_not_permitted(access):
         # Refuse without calling the model: nothing to send it, and no tokens or latency spent.
         pred = generate.refuse_not_permitted(question)
         pred.cost_usd = 0.0

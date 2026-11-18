@@ -37,9 +37,11 @@ class RerankRetriever(Retriever):
         self.candidates = candidates or int(os.environ.get("RERANK_CANDIDATES") or 20)
         self.name = f"{base.name}+rerank"
 
-    def search(self, query: str, k: int, role: str, as_of: date | None = None) -> list[Hit]:
+    def search(self, query: str, k: int, role: str, as_of: date | None = None,
+               exclude_docs: set[str] | None = None) -> list[Hit]:
         # Get candidate hits from the base retriever
-        candidate_hits = self.base.search(query, self.candidates, role, as_of)
+        candidate_hits = (self.base.search(query, self.candidates, role, as_of, exclude_docs=exclude_docs)
+                          if exclude_docs else self.base.search(query, self.candidates, role, as_of))
 
         # Score the candidates using the cross-encoder
         candidate_texts = [
@@ -56,3 +58,12 @@ class RerankRetriever(Retriever):
             hit.score = float(scores[sorted_indices[rank - 1]])
 
         return top_hits
+
+    def search_with_access(self, query: str, k: int, role: str, as_of: date | None = None,
+                           exclude_docs: set[str] | None = None):
+        """The cross-encoder only reorders visible candidates, so the access check is the base retriever's."""
+        _, access = self.base.search_with_access(query, k=1, role=role, as_of=as_of, exclude_docs=exclude_docs)
+        return self.search(query, k, role, as_of, exclude_docs), access
+
+    def has_scores(self) -> bool:  # true when the base can run the access check (tfidf, bm25), false for hybrid
+        return self.base.has_scores()

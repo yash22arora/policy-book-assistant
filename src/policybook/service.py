@@ -39,7 +39,7 @@ from pydantic import BaseModel
 from policybook import config
 from policybook.data import Corpus, load_corpus
 from policybook.llm import LLMClient
-from policybook.pipeline import answer_one
+from policybook.pipeline import answer_one, require_access_check
 from policybook.retrieval import REGISTRY
 from policybook.retrieval.base import Retriever
 from policybook.schemas import Citation, Question, Role, Status
@@ -79,6 +79,7 @@ def build_state() -> State:
     t0 = time.perf_counter()
     corpus = load_corpus()
     retriever = REGISTRY[config.SHIPPING_RETRIEVER](corpus)
+    require_access_check(retriever)  # never serve without the role check
     index_seconds = time.perf_counter() - t0
     model = os.environ.get("LLM_MODEL")
     if not model:
