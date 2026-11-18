@@ -17,21 +17,24 @@ see, it says "you are not permitted to see this", without naming or hinting at t
 The system is built so restricted text never reaches the AI model at all, but that is a design argument, not
 proof.
 
-**What a wrong answer looks like, and what it would cost.** It rarely invents a rule. Its mistakes are
-smaller and easier to miss:
+**What a wrong answer looks like, and what it would cost.** It almost never makes up a rule. Its mistakes
+are quieter, which makes them easier to miss:
 
-- **Dates and amounts it has to work out.** Asked "by what date must this happen?", it sometimes repeats the
-  rule instead of giving the date, or counts wrong. A branch that trusts the wrong date misses a deadline.
-- **Missing or extra conditions.** The quote is right, but the answer leaves out a condition such as
-  "whichever is later", or adds one that isn't in the rule. Someone could act on half a rule.
-- **Changes it doesn't announce.** After a rule changes, it gives the new rule but doesn't say it changed.
-  If a rule is withdrawn and not replaced, it says "not in the documents" rather than "this was withdrawn".
-- **A missed restriction.** In 2 of 21 tests, a rule the person wasn't allowed to see came back as "not in
-  the documents". This is the most serious mistake: someone told a rule doesn't exist will act as if it
-  doesn't.
+- **Working out a date or an amount.** Ask "by what date must this be done?" and it may repeat the rule
+  instead of giving the date, or get the count wrong by a few days. A branch that trusts that date misses
+  the deadline.
+- **Leaving out part of a rule.** The quote is right, but the answer drops a condition such as "whichever is
+  later". Now and then it adds a condition that isn't there. Either way, someone ends up acting on half a
+  rule.
+- **Not saying a rule changed.** After an update it gives the new rule, but doesn't mention the old one was
+  replaced. If a rule is withdrawn with nothing in its place, it says "not in the documents" instead of
+  "this was withdrawn".
+- **Saying "not there" when it's off-limits.** In 2 of 21 tests, a rule the person wasn't allowed to see came
+  back as "not in the documents" instead of "you are not permitted to see this". This is the most serious
+  one. Someone told a rule doesn't exist will act as if it doesn't.
 
-These figures are from our own test set. The reviewers will score it independently on questions we haven't
-seen.
+These numbers come from our own test questions. The reviewers will score it separately on questions we
+haven't seen.
 
 **How you would know it has gone stale.** It can't tell on its own. It only knows the documents it was
 given, and it doesn't follow RBI or SEBI announcements. If nobody adds a new circular, it will keep quoting
@@ -87,4 +90,4 @@ Send to a person when:
 - **"Not in the documents" on a topic you know is covered.** The same log already records every question
   and how it was answered. Next step:
   count refusals by topic each week. A rise usually means a missing or wrongly labelled document, which is
-  also the most likely cause of the "missed restriction" mistake above.
+  also the most likely cause of the "not there when it's off-limits" mistake above.
