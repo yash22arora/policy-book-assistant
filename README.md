@@ -30,7 +30,7 @@ the same setup scored 105 and 104 correct.
 Freshness can't be scored before review, because the update pack is private. On my own synthetic pack,
 answers change where the rule changed and nothing superseded is cited as current. The cases that still fail
 are covered under [Required analysis](#what-breaks-under-the-update-pack). Total API spend for the whole
-project: $7.73 (`results/manifest.json`).
+project: $9.10 (`results/manifest.json`).
 
 ## Reproduce
 
@@ -110,7 +110,7 @@ Final: the claimed run. Each dev question is put in exactly one bucket.
 | Role-blocked question answered "not in corpus" instead of "not permitted" | 21 of 21 | 2 of 21 | Access check on full-corpus scores (DECISIONS #2) |
 | Right passage never retrieved | 6 | 4 | Embedder's sixth passage (fixed `CON_069`, `REG_165`) |
 | Refused with the right passage in hand | 3 | 0 | Showing the question date only when the question asks about a point in time (the dev set's placeholder dates made the model refuse) |
-| Answered wrongly with the right passage in hand | 15 | 11 | No change targeted it; within run-to-run noise |
+| Answered wrongly with the right passage in hand | 15 | 11 | Nothing shipped. Medium reasoning fixed most of these and broke as many others (below) |
 | Citation doesn't support the answer (rate) | 0.52 | 0.94 | One self-contained quote per answer instead of short spans |
 | Out-of-corpus refused | 6 of 6 | 6 of 6 | Already right |
 
@@ -123,8 +123,12 @@ The 11 that are still wrong with the right passage in hand:
   "305 total clients".
 
 A `working` scratchpad fixed some of the arithmetic but moved the explanation out of the answer, for a net
-loss, so it was dropped. Identical runs still differ by up to 4 correct answers (0.034) at temperature 0, so
-a single-run gap smaller than that means nothing.
+loss, so it was dropped. Medium reasoning was the second try, over four runs. It fixed most of the
+arithmetic and both misreads, and took temporal to 0.908 on average. It also made previously stable answers
+drop a condition or the computed number, because the working stays in the hidden reasoning. The result was
+103.5 correct on average against 104.3 at none. Routing reasoning to "calculation" questions didn't beat none
+either, because the losses fall in the same kind of question as the wins. Identical runs still differ by up to
+4 correct answers (0.034) at temperature 0, so a single-run gap smaller than that means nothing.
 
 ### Contradiction slice (8 questions): 0.750 to 1.000
 

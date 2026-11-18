@@ -1153,3 +1153,44 @@ setup are in the manifest too (mix 5 + 1: 105 and 104 correct).
   The four m3 answer runs in `results/raw` ran without the check, so re-running them now would add
   "not permitted" refusals they didn't have.
 - Nothing shipped changes: the shipping mix already had the check. Tests: 105 pass.
+
+### Medium reasoning: fixes the hard ones, breaks the easy ones (paid, not shipped)
+
+The question: of the 11 answerable questions wrong with the right passage in hand, 4 are arithmetic or date
+counting and 2 are misreads. That's what reasoning is for, and the "low reasoning buys nothing" result was from
+Nov 14, before the date fixes, at 68 reasoning tokens per question. A stronger model isn't an option
+(budget class only, and gpt-5.4-mini is the newest dated mini). Pass bar set before running: an average of at
+least 107 correct, temporal up in both runs, output tokens at or under 743, refusals no worse.
+
+Runs: `...-medium-tfidf-densek6-reason-medium-20261118T151047Z`, `-r2-...151703Z`, `-r3-...153813Z`,
+`-r4-...154248Z`. Shipped setup, reasoning medium, temperature unset (reasoning rejects 0), batch path at
+concurrency 12.
+
+|                          | none (3 runs)            | medium (4 runs)                    | Bar       |
+| ------------------------ | ------------------------ | ---------------------------------- | --------- |
+| Correct of 119           | 105, 104, 104 (avg 104.3) | 101, 106, 103, 104 (avg **103.5**) | 105       |
+| Temporal (19)            | 0.842, 0.842, 0.789      | 0.842, **1.000**, 0.842, 0.947     | >= 0.88   |
+| Contradiction (8)        | 1.0, 0.875, 1.0          | 0.875, 0.875, 1.0, 1.0             | >= 0.88   |
+| Quote supports answer    | ~0.94                    | 0.949, 0.902, 0.934, 0.872         | >= 0.82   |
+| Output tokens per question | 118                    | 291-308 (reasoning ~185)           | <= 743    |
+| p95 latency (batch, c12) | 2.3-2.8 s                | 10.7, 5.7, 5.5, 6.8 s              | <= 10.8 s |
+| Cost per question        | $0.0012                  | $0.0020                            |           |
+
+Out-of-corpus 1.0 with 0 fabricated, not-permitted 0.905, role violations 0 in all four. One truncated reply
+(2,000 tokens, all reasoning) in run 1.
+
+- It fixed what I expected: `REG_134` 4/4 (0/3 before), `NUM_009`, `TMP_040`, `TMP_066` 3/4 (all 0/3),
+  `NUM_124` and `TMP_049` 2/4 (0/3). Temporal clears the bar on average (0.908).
+- It broke a spread of questions that were stable at none: `REG_188` 1/4 (3/3), `NUM_039`, `NUM_103`, `REG_164`
+  2/4 (3/3), and 3/4 on eleven others. Reading them: the answer drops a condition or the computed number
+  ("No. ... not more than ten per cent", without the 10.5%), because the working stays in the hidden reasoning.
+  So I was wrong that hidden reasoning avoids the `working` scratchpad's failure; it does the same thing,
+  less often. `NUM_010` got worse: 30 July in every run (gold 29 July, an off-by-one on 120 days).
+- Net: -0.8 correct per run. Fails the bar on accuracy. Latency also gets close: one dev run had p95 10.7 s, and
+  held-out ran ~2.4x dev's p95 at none.
+- Routing reasoning to "calculation" questions only, simulated from these runs (free): calculation words alone
+  route 26 of 119 and give 102.8 expected correct; any digit routes 103 and gives 104.0. No cue beats none
+  (104.3), because the losses are in the same kinds of questions as the wins.
+- Decision: stay at reasoning none, temperature 0. The four runs are in `results/raw/` and the manifest
+  (spend now $9.10).
+

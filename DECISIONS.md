@@ -178,7 +178,10 @@ drags the placeholder date back into questions that don't need it.
   shuts down on 11 Dec 2026, during review; `gpt-4.1-mini` is the grader's judge (self-preference bias). On
   identical prompts, low reasoning was inside run-to-run noise (0.798 vs 0.781 / 0.832) for ~55% more output
   tokens and +1 s p95; nano fell below the coverage bar (0.81). Temperature 0 didn't change the level but
-  cut the gap between identical runs from 0.059 to 0.016 (EXPERIMENT_LOG 2026-11-14, -15).
+  cut the gap between identical runs from 0.059 to 0.016. Medium reasoning, retried at the end over four runs,
+  fixed the arithmetic and misread questions (temporal 0.908 on average) but made other answers drop
+  conditions. That gave 103.5 correct against 104.3, with p95 up to 10.7 s (EXPERIMENT_LOG 2026-11-14, -15,
+  -18).
 - **One self-contained quote per answer.** "A short supporting span" gave verbatim 1.0 but support 0.52: the
   support judge sees only the quote, and answers were split across partial quotes. Asking for one contiguous
   span holding every key fact took support to 0.93-0.97 with accuracy flat. The same rule is why some freshness
