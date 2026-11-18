@@ -47,3 +47,17 @@ Model and reasoning effort come from `.env` (`LLM_MODEL`, `LLM_REASONING_EFFORT`
 ## Documents
 
 `EXPERIMENT_LOG.md` (dated, including dead ends), `DECISIONS.md`, `LANDSCAPE.md`, `MEMO.md`.
+
+## Chat client (optional)
+
+`client-cli/` is a small terminal chat that runs on top of the running service. It's for demos only:
+setup doesn't install it, and it isn't part of the evaluated pipeline. The answer appears a few words at a
+time, but that's only for show. The service sends back the whole answer, already checked, and the client
+prints it gradually. See [`client-cli/README.md`](client-cli/README.md).
+
+```bash
+./scripts/reproduce.sh serve                              # terminal 1
+cd client-cli && uv sync && uv run policybook-chat        # terminal 2
+```
+
+![The chat answering as public, refusing a legal-only question for public, then answering it as legal](client-cli/docs/chat.png)
