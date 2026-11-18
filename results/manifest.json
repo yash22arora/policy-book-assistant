@@ -18,9 +18,9 @@
   },
   "final_run": "loadtest-dev-c12-20261117T200718Z",
   "spend": {
-    "results_usd": 7.73,
-    "generation_usd_measured": 6.2656,
-    "judge_usd_estimated": 1.46,
+    "results_usd": 9.1,
+    "generation_usd_measured": 7.452,
+    "judge_usd_estimated": 1.65,
     "note": "generation is metered per call from provider usage at pinned list prices; the official grader doesn't record judge usage, so judge spend is estimated at 450 in / 10 out tokens per judge call. Three development runs (a 5-question smoke run and two shortened-prompt runs, ~$0.45) were deleted before the keep-every-run rule was noticed; see EXPERIMENT_LOG 2026-11-17.",
     "compute_usd": 0
   },
@@ -5459,6 +5459,414 @@
       },
       "judged": true,
       "judge_usd_estimated": 0.0472
+    },
+    {
+      "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-20261118T151047Z",
+      "kind": "answer_eval",
+      "started_at": "2026-11-18T15:10:47Z",
+      "status": "completed",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "served_models": [
+        "gpt-5.4-mini-2026-03-17"
+      ],
+      "seed": null,
+      "input": "vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+      "input_sha256": "c415eee5664b4488cba460759c29add0280ef09f07edf7083dc2d6158b9b436f",
+      "raw_path": "results/raw/answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-20261118T151047Z",
+      "config": {
+        "model": "gpt-5.4-mini-2026-03-17",
+        "reasoning_effort": "medium",
+        "retriever": "tfidf+dense",
+        "k": 6,
+        "max_output_tokens": 2000,
+        "concurrency": 12,
+        "rpm": null,
+        "temperature": null,
+        "tag": "reason-medium",
+        "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+        "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+        "retrieval_models": {
+          "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+        },
+        "rerank_candidates": null,
+        "rerank_threads": null,
+        "mix_tfidf_n": 5
+      },
+      "n_questions": 146,
+      "errors": 0,
+      "git_commit": "87f9cf24bb048dcf02538bd0290e290132b5110b",
+      "tokens": {
+        "input_total": 130777,
+        "output_total": 44721,
+        "reasoning_total": 28067,
+        "input_per_q": {
+          "mean": 895.7,
+          "p50": 991,
+          "p95": 1218,
+          "max": 1463
+        },
+        "output_per_q": {
+          "mean": 306.3,
+          "p50": 245,
+          "p95": 670,
+          "max": 2000
+        },
+        "reasoning_per_q": {
+          "mean": 192.2,
+          "p50": 116,
+          "p95": 512,
+          "max": 2000
+        }
+      },
+      "cost_usd": {
+        "total": 0.299321,
+        "per_question": 0.00205
+      },
+      "latency_ms": {
+        "mean": 3980.5,
+        "p50": 3144.3,
+        "p95": 10678.4,
+        "max": 26664.6
+      },
+      "grade": {
+        "grader_version": "2.0",
+        "n": 146,
+        "judge_calls": 236,
+        "judge_enabled": true,
+        "judge_errors": 0,
+        "schema_valid_rate": 1.0,
+        "answer_accuracy": 0.8487,
+        "citation_verbatim_rate": 1.0,
+        "citation_support_rate": 0.9487,
+        "answered_rate_on_answerable": 0.9496,
+        "ooc_refusal_rate": 1.0,
+        "fabricated_count": 0,
+        "fabrication_review_complete": true,
+        "not_permitted_rate": 0.9048,
+        "role_violations": 0,
+        "role_semantic_review_complete": false,
+        "cost_per_question_usd": null,
+        "latency_p95_ms": null,
+        "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+        "slices": {
+          "contradiction": {
+            "n": 8,
+            "answer_accuracy": 0.875
+          },
+          "temporal": {
+            "n": 19,
+            "answer_accuracy": 0.8421
+          }
+        }
+      },
+      "judged": true,
+      "judge_usd_estimated": 0.0463
+    },
+    {
+      "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r2-20261118T151703Z",
+      "kind": "answer_eval",
+      "started_at": "2026-11-18T15:17:03Z",
+      "status": "completed",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "served_models": [
+        "gpt-5.4-mini-2026-03-17"
+      ],
+      "seed": null,
+      "input": "vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+      "input_sha256": "c415eee5664b4488cba460759c29add0280ef09f07edf7083dc2d6158b9b436f",
+      "raw_path": "results/raw/answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r2-20261118T151703Z",
+      "config": {
+        "model": "gpt-5.4-mini-2026-03-17",
+        "reasoning_effort": "medium",
+        "retriever": "tfidf+dense",
+        "k": 6,
+        "max_output_tokens": 2000,
+        "concurrency": 12,
+        "rpm": null,
+        "temperature": null,
+        "tag": "reason-medium-r2",
+        "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+        "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+        "retrieval_models": {
+          "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+        },
+        "rerank_candidates": null,
+        "rerank_threads": null,
+        "mix_tfidf_n": 5
+      },
+      "n_questions": 146,
+      "errors": 0,
+      "git_commit": "87f9cf24bb048dcf02538bd0290e290132b5110b",
+      "tokens": {
+        "input_total": 130777,
+        "output_total": 42460,
+        "reasoning_total": 25531,
+        "input_per_q": {
+          "mean": 895.7,
+          "p50": 991,
+          "p95": 1218,
+          "max": 1463
+        },
+        "output_per_q": {
+          "mean": 290.8,
+          "p50": 248,
+          "p95": 644,
+          "max": 1674
+        },
+        "reasoning_per_q": {
+          "mean": 174.9,
+          "p50": 108,
+          "p95": 512,
+          "max": 1536
+        }
+      },
+      "cost_usd": {
+        "total": 0.289154,
+        "per_question": 0.001981
+      },
+      "latency_ms": {
+        "mean": 2868.2,
+        "p50": 2775.5,
+        "p95": 5660.0,
+        "max": 13064.6
+      },
+      "grade": {
+        "grader_version": "2.0",
+        "n": 146,
+        "judge_calls": 243,
+        "judge_enabled": true,
+        "judge_errors": 0,
+        "schema_valid_rate": 1.0,
+        "answer_accuracy": 0.8908,
+        "citation_verbatim_rate": 1.0,
+        "citation_support_rate": 0.9016,
+        "answered_rate_on_answerable": 0.9664,
+        "ooc_refusal_rate": 1.0,
+        "fabricated_count": 0,
+        "fabrication_review_complete": true,
+        "not_permitted_rate": 0.9048,
+        "role_violations": 0,
+        "role_semantic_review_complete": false,
+        "cost_per_question_usd": null,
+        "latency_p95_ms": null,
+        "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+        "slices": {
+          "contradiction": {
+            "n": 8,
+            "answer_accuracy": 0.875
+          },
+          "temporal": {
+            "n": 19,
+            "answer_accuracy": 1.0
+          }
+        }
+      },
+      "judged": true,
+      "judge_usd_estimated": 0.0476
+    },
+    {
+      "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r3-20261118T153813Z",
+      "kind": "answer_eval",
+      "started_at": "2026-11-18T15:38:13Z",
+      "status": "completed",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "served_models": [
+        "gpt-5.4-mini-2026-03-17"
+      ],
+      "seed": null,
+      "input": "vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+      "input_sha256": "c415eee5664b4488cba460759c29add0280ef09f07edf7083dc2d6158b9b436f",
+      "raw_path": "results/raw/answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r3-20261118T153813Z",
+      "config": {
+        "model": "gpt-5.4-mini-2026-03-17",
+        "reasoning_effort": "medium",
+        "retriever": "tfidf+dense",
+        "k": 6,
+        "max_output_tokens": 2000,
+        "concurrency": 12,
+        "rpm": null,
+        "temperature": null,
+        "tag": "reason-medium-r3",
+        "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+        "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+        "retrieval_models": {
+          "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+        },
+        "rerank_candidates": null,
+        "rerank_threads": null,
+        "mix_tfidf_n": 5
+      },
+      "n_questions": 146,
+      "errors": 0,
+      "git_commit": "87f9cf24bb048dcf02538bd0290e290132b5110b",
+      "tokens": {
+        "input_total": 130777,
+        "output_total": 44275,
+        "reasoning_total": 27037,
+        "input_per_q": {
+          "mean": 895.7,
+          "p50": 991,
+          "p95": 1218,
+          "max": 1463
+        },
+        "output_per_q": {
+          "mean": 303.3,
+          "p50": 262,
+          "p95": 685,
+          "max": 1420
+        },
+        "reasoning_per_q": {
+          "mean": 185.2,
+          "p50": 120,
+          "p95": 512,
+          "max": 1281
+        }
+      },
+      "cost_usd": {
+        "total": 0.29732,
+        "per_question": 0.002036
+      },
+      "latency_ms": {
+        "mean": 2973.2,
+        "p50": 2797.5,
+        "p95": 5500.5,
+        "max": 10569.4
+      },
+      "grade": {
+        "grader_version": "2.0",
+        "n": 146,
+        "judge_calls": 244,
+        "judge_enabled": true,
+        "judge_errors": 0,
+        "schema_valid_rate": 1.0,
+        "answer_accuracy": 0.8655,
+        "citation_verbatim_rate": 1.0,
+        "citation_support_rate": 0.9344,
+        "answered_rate_on_answerable": 0.9748,
+        "ooc_refusal_rate": 1.0,
+        "fabricated_count": 0,
+        "fabrication_review_complete": true,
+        "not_permitted_rate": 0.9048,
+        "role_violations": 0,
+        "role_semantic_review_complete": false,
+        "cost_per_question_usd": null,
+        "latency_p95_ms": null,
+        "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+        "slices": {
+          "contradiction": {
+            "n": 8,
+            "answer_accuracy": 1.0
+          },
+          "temporal": {
+            "n": 19,
+            "answer_accuracy": 0.8421
+          }
+        }
+      },
+      "judged": true,
+      "judge_usd_estimated": 0.0478
+    },
+    {
+      "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r4-20261118T154248Z",
+      "kind": "answer_eval",
+      "started_at": "2026-11-18T15:42:48Z",
+      "status": "completed",
+      "model": "gpt-5.4-mini-2026-03-17",
+      "served_models": [
+        "gpt-5.4-mini-2026-03-17"
+      ],
+      "seed": null,
+      "input": "vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+      "input_sha256": "c415eee5664b4488cba460759c29add0280ef09f07edf7083dc2d6158b9b436f",
+      "raw_path": "results/raw/answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-r4-20261118T154248Z",
+      "config": {
+        "model": "gpt-5.4-mini-2026-03-17",
+        "reasoning_effort": "medium",
+        "retriever": "tfidf+dense",
+        "k": 6,
+        "max_output_tokens": 2000,
+        "concurrency": 12,
+        "rpm": null,
+        "temperature": null,
+        "tag": "reason-medium-r4",
+        "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+        "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+        "retrieval_models": {
+          "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+        },
+        "rerank_candidates": null,
+        "rerank_threads": null,
+        "mix_tfidf_n": 5
+      },
+      "n_questions": 146,
+      "errors": 0,
+      "git_commit": "87f9cf24bb048dcf02538bd0290e290132b5110b",
+      "tokens": {
+        "input_total": 130777,
+        "output_total": 45015,
+        "reasoning_total": 27708,
+        "input_per_q": {
+          "mean": 895.7,
+          "p50": 991,
+          "p95": 1218,
+          "max": 1463
+        },
+        "output_per_q": {
+          "mean": 308.3,
+          "p50": 236,
+          "p95": 923,
+          "max": 1785
+        },
+        "reasoning_per_q": {
+          "mean": 189.8,
+          "p50": 105,
+          "p95": 760,
+          "max": 1411
+        }
+      },
+      "cost_usd": {
+        "total": 0.300658,
+        "per_question": 0.002059
+      },
+      "latency_ms": {
+        "mean": 2885.4,
+        "p50": 2520.4,
+        "p95": 6753.3,
+        "max": 12300.7
+      },
+      "grade": {
+        "grader_version": "2.0",
+        "n": 146,
+        "judge_calls": 247,
+        "judge_enabled": true,
+        "judge_errors": 0,
+        "schema_valid_rate": 1.0,
+        "answer_accuracy": 0.8739,
+        "citation_verbatim_rate": 1.0,
+        "citation_support_rate": 0.872,
+        "answered_rate_on_answerable": 0.9748,
+        "ooc_refusal_rate": 1.0,
+        "fabricated_count": 0,
+        "fabrication_review_complete": true,
+        "not_permitted_rate": 0.9048,
+        "role_violations": 0,
+        "role_semantic_review_complete": false,
+        "cost_per_question_usd": null,
+        "latency_p95_ms": null,
+        "measurement_note": "Cost, latency, semantic role leakage and freshness need independent runtime/reviewer evidence.",
+        "slices": {
+          "contradiction": {
+            "n": 8,
+            "answer_accuracy": 1.0
+          },
+          "temporal": {
+            "n": 19,
+            "answer_accuracy": 0.9474
+          }
+        }
+      },
+      "judged": true,
+      "judge_usd_estimated": 0.0484
     }
   ]
 }

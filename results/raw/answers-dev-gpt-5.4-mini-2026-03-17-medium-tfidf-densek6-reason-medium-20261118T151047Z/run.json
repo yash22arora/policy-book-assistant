@@ -1,0 +1,80 @@
+{
+  "run_id": "answers-dev-gpt-5.4-mini-2026-03-17-medium-tfidf-densek6-reason-medium-20261118T151047Z",
+  "kind": "answer_eval",
+  "split": "dev",
+  "n_questions": 146,
+  "settings": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "reasoning_effort": "medium",
+    "retriever": "tfidf+dense",
+    "k": 6,
+    "max_output_tokens": 2000,
+    "concurrency": 12,
+    "rpm": null,
+    "temperature": null,
+    "tag": "reason-medium",
+    "questions_file": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/questions_dev.jsonl",
+    "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+    "retrieval_models": {
+      "snowflake/snowflake-arctic-embed-m": "378fea83d7169ec6"
+    },
+    "rerank_candidates": null,
+    "rerank_threads": null,
+    "mix_tfidf_n": 5
+  },
+  "price": {
+    "model": "gpt-5.4-mini-2026-03-17",
+    "input_per_m": 0.75,
+    "output_per_m": 4.5,
+    "source": "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "retrieved": "2026-11-14"
+  },
+  "served_models": [
+    "gpt-5.4-mini-2026-03-17"
+  ],
+  "llm_skipped": 19,
+  "git_commit": "87f9cf24bb048dcf02538bd0290e290132b5110b",
+  "corpus_dir": "/Users/yashvardhanarora/Desktop/GitHub/policy-book-assistant/vendor/hiring-problems/references/OP-05/corpus",
+  "errors": 0,
+  "truncated_replies": 1,
+  "tokens": {
+    "input_total": 130777,
+    "output_total": 44721,
+    "reasoning_total": 28067,
+    "input_per_q": {
+      "mean": 895.7,
+      "p50": 991,
+      "p95": 1218,
+      "max": 1463
+    },
+    "output_per_q": {
+      "mean": 306.3,
+      "p50": 245,
+      "p95": 670,
+      "max": 2000
+    },
+    "reasoning_per_q": {
+      "mean": 192.2,
+      "p50": 116,
+      "p95": 512,
+      "max": 2000
+    }
+  },
+  "cost_usd": {
+    "total": 0.299321,
+    "per_question": 0.00205
+  },
+  "latency_ms": {
+    "mean": 3980.5,
+    "p50": 3144.3,
+    "p95": 10678.4,
+    "max": 26664.6
+  },
+  "wall_seconds": 55.1,
+  "status_counts": {
+    "answered": 114,
+    "not_in_corpus": 13,
+    "not_permitted": 19,
+    "error": 0
+  }
+}
